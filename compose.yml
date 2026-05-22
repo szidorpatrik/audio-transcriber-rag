@@ -1,0 +1,57 @@
+services:
+  whisper:
+    build: ./whisper
+    container_name: whisper
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    security_opt:
+      - seccomp=unconfined
+    group_add:
+      - video
+      - render
+    volumes:
+      - ./models/whisper:/models
+      - ./backend/debug_audio:/app/debug_audio
+    ports:
+      - "8550:8080"
+    shm_size: "8gb"
+    networks:
+      - rag-network
+
+  llm:
+    build: ./llm
+    container_name: llm
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    security_opt:
+      - seccomp=unconfined
+    group_add:
+      - video
+      - render
+    volumes:
+      - ./models/llm:/models
+    shm_size: "8gb"
+    ports:
+      - "8500:8080"
+    networks:
+      - rag-network
+
+  backend:
+    build: ./backend
+    container_name: backend
+    depends_on:
+      - whisper
+      - llm
+    volumes:
+      - ./media:/media
+    ports:
+      - "8000:8000"
+    networks:
+      - rag-network
+
+networks:
+  rag-network:
+    driver: bridge
+    
