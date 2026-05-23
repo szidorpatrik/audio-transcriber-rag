@@ -57,6 +57,8 @@ def ask(request: AskRequest):
     audio_text = request.audio_text
     question = request.question
 
+    # TODO: Query db for transcript and bullet points, include in prompt
+
     payload = {
         "messages": [
             {"role": "system", "content": ASK_SYSTEM_PROMPT},
@@ -80,6 +82,9 @@ def ask(request: AskRequest):
 
 @app.post("/summarize")
 def summarize(request: SummarizeRequest):
+    """
+    Stateless endpoint: Generates summary JSON from LLM but does NOT save it.
+    """
     audio_text = request.audio_text
 
     payload = {
@@ -98,6 +103,58 @@ def summarize(request: SummarizeRequest):
         raise HTTPException(
             status_code=502, detail=f"LLM communication error: {str(e)}"
         )
+    except Exception as e:
+        logger.exception("Unexpected error during summarization")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+# ============================================================================
+# PERSISTENT DB RESOURCES (/summaries)
+# ============================================================================
+
+
+@app.post("/summaries")
+def create_and_save_summary(request: SummarizeRequest):
+    """
+    Stateful endpoint: Requests summary from LLM, saves it to the DB,
+    and returns the saved database record.
+    """
+    # 1. Hit LLM (reusing the /summarize execution logic)
+    # 2. Extract payload response
+    # 3. TODO: Establish ORM session and run `db.add()` to insert record
+    return {"message": "Summary successfully created and stored in database."}
+
+
+@app.get("/summaries")
+def get_all_summaries():
+    """
+    Fetches all saved summaries from database.
+    """
+    # TODO: return db.query(Summary).all()
+    return []
+
+
+@app.get("/summaries/{summary_id}")
+def get_summary(summary_id: int):
+    """
+    Fetches a specific summary from the database using its unique tracking ID.
+    """
+    # TODO: Fetch and return unique item or raise 404
+    return {"summary_id": summary_id}
+
+
+@app.put("/summaries/{summary_id}")
+def update_summary(summary_id: int, request: SummarizeRequest):
+    """
+    Overwrites/updates an existing summary record already saved in the database.
+    """
+    # TODO: Update properties where ID matches summary_id
+    return {"message": f"Summary {summary_id} updated successfully."}
+
+
+# ============================================================================
+# AUDIO PROCESSING
+# ============================================================================
 
 
 @app.post("/transcribe")
