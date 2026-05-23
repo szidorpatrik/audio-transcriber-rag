@@ -1,5 +1,12 @@
+import asyncio
 import os
+import glob
+import shutil
+import uuid
+import io
+import re
 import logging
+import subprocess
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
@@ -9,7 +16,13 @@ import requests
 
 # Backend module imports
 from models import AskRequest, SummarizeRequest
-from helpers import sanitize_filename, convert_to_wav, get_whisper_config
+from helpers import (
+    sanitize_filename,
+    convert_to_wav,
+    get_whisper_config,
+    get_segment_command,
+    clean_llm_transcript,
+)
 from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 
 # ============================================================================
@@ -158,56 +171,126 @@ def update_summary(summary_id: int, request: SummarizeRequest):
 
 
 @app.post("/transcribe")
-def transcribe(file: UploadFile = File(...), language: str = Form("None")):
-    try:
-        # 1. Convert audio using imported helper
-        wav_buffer = convert_to_wav(file)
+async def transcribe(file: UploadFile = File(...), language: str = Form("None")):
+    # Create a completely unique tracking directory for this request's chunks
+    request_id = str(uuid.uuid7())
+    chunk_dir = os.path.join(DEBUG_DIR, f"chunks_{request_id}")
+    os.makedirs(chunk_dir, exist_ok=True)
 
-        # 2. Save debug copy using imported helper
+    try:
+        # 1. Convert raw audio
+        wav_buffer = await convert_to_wav(file)
+
+        # 2. Save the copy to disk
         safe_filename = sanitize_filename(file.filename or "audio")
         truncated_name = safe_filename.split(".")[:-1]
-        debug_filename = f"{'_'.join(truncated_name)}.wav"
-        debug_filepath = os.path.join(DEBUG_DIR, debug_filename)
+        base_name = "_".join(truncated_name)
+        master_filepath = os.path.join(DEBUG_DIR, f"{base_name}_master.wav")
 
-        with open(debug_filepath, "wb") as debug_file:
+        with open(master_filepath, "wb") as debug_file:
             debug_file.write(wav_buffer.getvalue())
 
-        logger.info("Saved converted audio to %s", debug_filepath)
+        logger.info("Saved master converted audio to %s", master_filepath)
 
-        # 3. Whisper parameters
+        # 3. Slice the master audio into 30-second chunks
+        chunk_pattern = os.path.join(chunk_dir, "chunk_%04d.wav")
+        segment_command = get_segment_command(master_filepath, chunk_pattern)
+
+        slice_process = await asyncio.create_subprocess_exec(
+            *segment_command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        _, stderr_data = await slice_process.communicate()
+
+        if slice_process.returncode != 0:
+            error_msg = stderr_data.decode("utf-8", errors="ignore")
+            logger.error("FFmpeg chunk division failed: %s", error_msg)
+            raise HTTPException(
+                status_code=500, detail=f"Failed to segment audio track: {error_msg}"
+            )
+
+        # 4. Gather and chronologically sort all generated chunk paths
+        chunk_files = sorted(glob.glob(os.path.join(chunk_dir, "chunk_*.wav")))
+        total_chunks = len(chunk_files)
+        logger.info("Audio track split into %d chronological segments.", total_chunks)
+
+        # 5. Fetch Whisper configurations
         whisper_form_data = get_whisper_config(language)
 
-        # 4. Send to Whisper container using retry client
-        wav_buffer.seek(0)
-        response = http_client.post(
-            WHISPER_URL,
-            files={"file": (debug_filename, wav_buffer, "audio/wav")},
-            data=whisper_form_data,
-            timeout=REQUEST_TIMEOUT,
+        # 6. Sequentially process chunks through the Whisper container
+        full_transcript_segments = []
+        previous_text = ""
+
+        for index, chunk_path in enumerate(chunk_files):
+            logger.info(
+                "Processing segment %d/%d: %s",
+                index + 1,
+                total_chunks,
+                os.path.basename(chunk_path),
+            )
+
+            # Clean copy of form data for this request
+            current_form_data = whisper_form_data.copy()
+
+            if previous_text:
+                cleaned_prompt = clean_llm_transcript(previous_text)
+                short_context = " ".join(cleaned_prompt.split()[-15:])
+                current_form_data["prompt"] = short_context
+            else:
+                current_form_data["prompt"] = (
+                    f"The primary language is {whisper_form_data['language']}."
+                )
+
+            with open(chunk_path, "rb") as cf:
+                chunk_bytes = cf.read()
+
+            chunk_buffer = io.BytesIO(chunk_bytes)
+
+            response = http_client.post(
+                WHISPER_URL,
+                files={
+                    "file": (os.path.basename(chunk_path), chunk_buffer, "audio/wav")
+                },
+                data=current_form_data,
+                timeout=REQUEST_TIMEOUT,
+            )
+
+            if response.status_code != 200:
+                logger.error("Whisper error at segment %d: %s", index, response.text)
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=f"Whisper container failed during processing at chunk {index}.",
+                )
+
+            try:
+                response_json = response.json()
+            except Exception:
+                logger.error(
+                    "Whisper returned invalid JSON at segment %d: %s",
+                    index,
+                    response.text,
+                )
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Whisper returned invalid JSON payload at chunk {index}.",
+                )
+
+            text_segment = response_json.get("text", "").strip()
+            if text_segment:
+                full_transcript_segments.append(text_segment)
+                previous_text = text_segment
+
+        # 7. Merge responses into a single formatted string
+        final_transcript = " ".join(full_transcript_segments).strip()
+        final_transcript = final_transcript.replace("\n", "")
+        final_transcript = re.sub(r"\s+", " ", final_transcript).strip()
+
+        logger.info(
+            "Transcription process completed successfully. Merged %d segments.",
+            total_chunks,
         )
-
-        if response.status_code != 200:
-            logger.error("Whisper error %s: %s", response.status_code, response.text)
-            raise HTTPException(
-                status_code=response.status_code,
-                detail=f"Whisper container error: {response.text}",
-            )
-
-        try:
-            response_json = response.json()
-        except Exception:
-            logger.error("Whisper returned invalid JSON: %s", response.text)
-            raise HTTPException(
-                status_code=502, detail="Whisper returned invalid JSON response."
-            )
-
-        transcript = response_json.get("text", "").strip()
-        if not transcript:
-            logger.warning("Whisper returned empty transcript.")
-
-        transcript = transcript.replace("\n", "")
-        logger.info(f"Transcription completed successfully: {debug_filename}")
-        return {"transcript": transcript}
+        return {"transcript": final_transcript}
 
     except HTTPException:
         raise
@@ -222,3 +305,10 @@ def transcribe(file: UploadFile = File(...), language: str = Form("None")):
     except Exception as e:
         logger.exception("Unexpected transcription error")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+    finally:
+        # Remove all chunk files and the master file
+        if os.path.exists(chunk_dir):
+            shutil.rmtree(chunk_dir)
+            logger.info(
+                "Cleaned up temporary workspace segments for request %s", request_id
+            )
