@@ -6,13 +6,8 @@ import uuid
 import io
 import re
 import logging
-import subprocess
+import httpx
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
-from requests.adapters import HTTPAdapter
-from urllib3.util import Retry
-
-# Using a Session instead of raw requests modules
-import requests
 
 # Backend module imports
 from models import AskRequest, SummarizeRequest
@@ -22,6 +17,7 @@ from helpers import (
     get_whisper_config,
     get_segment_command,
     clean_llm_transcript,
+    get_dynamic_split_times,
 )
 from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 
@@ -31,12 +27,12 @@ from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 WHISPER_URL = "http://whisper:8080/inference"
 LLM_URL = "http://llm:8080/v1/chat/completions"
 DEBUG_DIR = "/app/debug_audio"
-REQUEST_TIMEOUT = 300
+REQUEST_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 
 os.makedirs(DEBUG_DIR, exist_ok=True)
 
 # ============================================================================
-# LOGGING & CLIENT SESSION SETUP
+# LOGGING & ASYNC CLIENT SETUP
 # ============================================================================
 logging.basicConfig(
     level=logging.INFO,
@@ -44,19 +40,56 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Configure automated retry strategy
-retry_strategy = Retry(
-    total=3,
-    backoff_factor=1,
-    status_forcelist=[502, 503, 504],
-    raise_on_status=False,
-)
-adapter = HTTPAdapter(max_retries=retry_strategy)
+# Connection Pool configuration for httpx AsyncClient
+limits = httpx.Limits(max_keepalive_connections=10, max_connections=20)
+async_client = httpx.AsyncClient(limits=limits, timeout=REQUEST_TIMEOUT)
 
-# Centralized session that inherits our retry configurations
-http_client = requests.Session()
-http_client.mount("http://", adapter)
-http_client.mount("https://", adapter)
+
+# ============================================================================
+# ASYNC RETRY HELPER
+# ============================================================================
+async def async_post_with_retry(url: str, **kwargs) -> httpx.Response:
+    """
+    Aszinkron HTTP POST wrapper, amely automatikusan újrapróbálkozik
+    502, 503 és 504-es hibák esetén exponenciális várakozással (1s, 2s, 4s).
+    """
+    backoff = 1
+    max_retries = 3
+
+    for attempt in range(max_retries + 1):
+        try:
+            response = await async_client.post(url, **kwargs)
+
+            if response.status_code in [502, 503, 504] and attempt < max_retries:
+                logger.warning(
+                    "Transient error %s from %s. Retrying in %ds... (Attempt %d/%d)",
+                    response.status_code,
+                    url,
+                    backoff,
+                    attempt + 1,
+                    max_retries,
+                )
+                await asyncio.sleep(backoff)
+                backoff *= 2
+                continue
+
+            response.raise_for_status()
+            return response
+
+        except (httpx.HTTPStatusError, httpx.RequestError) as e:
+            if attempt == max_retries:
+                raise
+            logger.warning(
+                "Network issue connecting to %s. Retrying in %ds... Error: %s",
+                url,
+                backoff,
+                str(e),
+            )
+            await asyncio.sleep(backoff)
+            backoff *= 2
+
+    raise httpx.RequestError("Max retries exceeded without receiving a response.")
+
 
 app = FastAPI()
 
@@ -66,11 +99,9 @@ app = FastAPI()
 
 
 @app.post("/ask")
-def ask(request: AskRequest):
+async def ask(request: AskRequest):
     audio_text = request.audio_text
     question = request.question
-
-    # TODO: Query db for transcript and bullet points, include in prompt
 
     payload = {
         "messages": [
@@ -83,10 +114,9 @@ def ask(request: AskRequest):
     }
 
     try:
-        response = http_client.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
-        response.raise_for_status()
+        response = await async_post_with_retry(LLM_URL, json=payload)
         return response.json()
-    except requests.exceptions.RequestException as e:
+    except (httpx.HTTPStatusError, httpx.RequestError) as e:
         logger.exception("LLM communication failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"LLM communication error: {str(e)}"
@@ -94,7 +124,7 @@ def ask(request: AskRequest):
 
 
 @app.post("/summarize")
-def summarize(request: SummarizeRequest):
+async def summarize(request: SummarizeRequest):
     """
     Stateless endpoint: Generates summary JSON from LLM but does NOT save it.
     """
@@ -108,10 +138,9 @@ def summarize(request: SummarizeRequest):
     }
 
     try:
-        response = http_client.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
-        response.raise_for_status()
+        response = await async_post_with_retry(LLM_URL, json=payload)
         return response.json()
-    except requests.exceptions.RequestException as e:
+    except (httpx.HTTPStatusError, httpx.RequestError) as e:
         logger.exception("LLM communication failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"LLM communication error: {str(e)}"
@@ -127,41 +156,22 @@ def summarize(request: SummarizeRequest):
 
 
 @app.post("/summaries")
-def create_and_save_summary(request: SummarizeRequest):
-    """
-    Stateful endpoint: Requests summary from LLM, saves it to the DB,
-    and returns the saved database record.
-    """
-    # 1. Hit LLM (reusing the /summarize execution logic)
-    # 2. Extract payload response
-    # 3. TODO: Establish ORM session and run `db.add()` to insert record
+async def create_and_save_summary(request: SummarizeRequest):
     return {"message": "Summary successfully created and stored in database."}
 
 
 @app.get("/summaries")
-def get_all_summaries():
-    """
-    Fetches all saved summaries from database.
-    """
-    # TODO: return db.query(Summary).all()
+async def get_all_summaries():
     return []
 
 
 @app.get("/summaries/{summary_id}")
-def get_summary(summary_id: int):
-    """
-    Fetches a specific summary from the database using its unique tracking ID.
-    """
-    # TODO: Fetch and return unique item or raise 404
+async def get_summary(summary_id: int):
     return {"summary_id": summary_id}
 
 
 @app.put("/summaries/{summary_id}")
-def update_summary(summary_id: int, request: SummarizeRequest):
-    """
-    Overwrites/updates an existing summary record already saved in the database.
-    """
-    # TODO: Update properties where ID matches summary_id
+async def update_summary(summary_id: int, request: SummarizeRequest):
     return {"message": f"Summary {summary_id} updated successfully."}
 
 
@@ -172,7 +182,6 @@ def update_summary(summary_id: int, request: SummarizeRequest):
 
 @app.post("/transcribe")
 async def transcribe(file: UploadFile = File(...), language: str = Form("None")):
-    # Create a completely unique tracking directory for this request's chunks
     request_id = str(uuid.uuid7())
     chunk_dir = os.path.join(DEBUG_DIR, f"chunks_{request_id}")
     os.makedirs(chunk_dir, exist_ok=True)
@@ -187,19 +196,32 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
         base_name = "_".join(truncated_name)
         master_filepath = os.path.join(DEBUG_DIR, f"{base_name}_master.wav")
 
-        with open(master_filepath, "wb") as debug_file:
-            debug_file.write(wav_buffer.getvalue())
+        def save_master():
+            with open(master_filepath, "wb") as debug_file:
+                debug_file.write(wav_buffer.getvalue())
 
+        await asyncio.to_thread(save_master)
         logger.info("Saved master converted audio to %s", master_filepath)
 
         # 3. Slice the master audio into 30-second chunks
         chunk_pattern = os.path.join(chunk_dir, "chunk_%04d.wav")
-        segment_command = get_segment_command(master_filepath, chunk_pattern)
+        split_times = await get_dynamic_split_times(
+            master_filepath, target_chunk_size=30.0
+        )
+
+        if split_times:
+            logger.info("Dynamic silence split points found: %s", split_times)
+            segment_command = get_segment_command(master_filepath, chunk_pattern, split_times)
+        else:
+            logger.warning(
+                "No clear silence detected. Falling back to rigid 30s chunks."
+            )
+            segment_command = get_segment_command(master_filepath, chunk_pattern, "30")
 
         slice_process = await asyncio.create_subprocess_exec(
             *segment_command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
         )
         _, stderr_data = await slice_process.communicate()
 
@@ -211,7 +233,9 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
             )
 
         # 4. Gather and chronologically sort all generated chunk paths
-        chunk_files = sorted(glob.glob(os.path.join(chunk_dir, "chunk_*.wav")))
+        chunk_files = await asyncio.to_thread(
+            lambda: sorted(glob.glob(os.path.join(chunk_dir, "chunk_*.wav")))
+        )
         total_chunks = len(chunk_files)
         logger.info("Audio track split into %d chronological segments.", total_chunks)
 
@@ -230,7 +254,6 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
                 os.path.basename(chunk_path),
             )
 
-            # Clean copy of form data for this request
             current_form_data = whisper_form_data.copy()
 
             if previous_text:
@@ -242,18 +265,15 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
                     f"The primary language is {whisper_form_data['language']}."
                 )
 
-            with open(chunk_path, "rb") as cf:
-                chunk_bytes = cf.read()
+            def read_chunk():
+                with open(chunk_path, "rb") as cf:
+                    return cf.read()
 
-            chunk_buffer = io.BytesIO(chunk_bytes)
+            chunk_bytes = await asyncio.to_thread(read_chunk)
 
-            response = http_client.post(
-                WHISPER_URL,
-                files={
-                    "file": (os.path.basename(chunk_path), chunk_buffer, "audio/wav")
-                },
-                data=current_form_data,
-                timeout=REQUEST_TIMEOUT,
+            files = {"file": (os.path.basename(chunk_path), chunk_bytes, "audio/wav")}
+            response = await async_post_with_retry(
+                WHISPER_URL, files=files, data=current_form_data
             )
 
             if response.status_code != 200:
@@ -294,10 +314,10 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
 
     except HTTPException:
         raise
-    except requests.exceptions.Timeout:
+    except httpx.TimeoutException:
         logger.exception("Whisper request timed out completely")
         raise HTTPException(status_code=504, detail="Whisper transcription timed out.")
-    except requests.exceptions.RequestException as e:
+    except (httpx.HTTPStatusError, httpx.RequestError) as e:
         logger.exception("Whisper connection failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"Failed to connect to Whisper container: {str(e)}"
@@ -308,7 +328,7 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
     finally:
         # Remove all chunk files and the master file
         if os.path.exists(chunk_dir):
-            shutil.rmtree(chunk_dir)
+            await asyncio.to_thread(lambda: shutil.rmtree(chunk_dir))
             logger.info(
                 "Cleaned up temporary workspace segments for request %s", request_id
             )

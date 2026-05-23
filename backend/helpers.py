@@ -53,7 +53,7 @@ async def convert_to_wav(file: UploadFile) -> io.BytesIO:
             *ffmpeg_command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stderr=subprocess.PIPE,
         )
         stdout_data, stderr_data = await process.communicate(input=file_bytes)
 
@@ -70,6 +70,71 @@ async def convert_to_wav(file: UploadFile) -> io.BytesIO:
         raise HTTPException(status_code=500, detail="Internal audio conversion crash.")
 
 
+async def get_dynamic_split_times(
+    master_path: str, target_chunk_size: float = 30.0, max_chunk_size: float = 40.0
+) -> str:
+    """
+    Silencedetect based dynamic splitting to find optimal chunk boundaries for Whisper.
+    Returns a comma-separated string of split times in seconds.
+    """
+    # silencdetect filter command to analyze the audio and find silences
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i",
+        master_path,
+        "-af",
+        "silencedetect=noise=-45dB:d=0.3",
+        "-f",
+        "null",
+        "-",
+    ]
+
+    process = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+    )
+    _, stderr_data = await process.communicate()
+    output = stderr_data.decode("utf-8", errors="ignore")
+
+    # Extract silence start and end times using regex
+    silence_starts = [
+        float(x) for x in re.findall(r"silence_start:\s+(\d+\.?\d*)", output)
+    ]
+    silence_ends = [float(x) for x in re.findall(r"silence_end:\s+(\d+\.?\d*)", output)]
+
+    # If no silences detected or mismatch in starts/ends, return empty string to trigger fallback
+    if not silence_starts or len(silence_starts) != len(silence_ends):
+        return ""
+
+    # Get the midpoints of silences to use as potential split points
+    silence_midpoints = [
+        (start + end) / 2 for start, end in zip(silence_starts, silence_ends)
+    ]
+
+    split_times = []
+    last_split = 0.0
+
+    # Find the closest silence midpoint to our target chunk size,
+    # but also enforce a max chunk size to avoid very long segments if silences are sparse
+    for midpoint in silence_midpoints:
+        current_chunk_len = midpoint - last_split
+
+        # If the current chunk length is within a reasonable range of our target
+        if (
+            current_chunk_len >= (target_chunk_size - 5.0)
+            and current_chunk_len <= max_chunk_size
+        ):
+            split_times.append(f"{midpoint:.2f}")
+            last_split = midpoint
+        # If the current chunk length exceeds our max, we force a split at the max chunk size
+        elif current_chunk_len > max_chunk_size:
+            forced_split = last_split + target_chunk_size
+            split_times.append(f"{forced_split:.2f}")
+            last_split = forced_split
+
+    return ",".join(split_times)
+
+
 def get_whisper_config(language: str) -> dict[str, str]:
     return {
         "language": language if language and language != "None" else "auto",
@@ -83,7 +148,9 @@ def get_whisper_config(language: str) -> dict[str, str]:
     }
 
 
-def get_segment_command(master_filepath: str, chunk_pattern: str) -> list[str]:
+def get_segment_command(
+    master_filepath: str, chunk_pattern: str, split_times: str = "30"
+) -> list[str]:
     return [
         "ffmpeg",
         "-hide_banner",
@@ -93,8 +160,8 @@ def get_segment_command(master_filepath: str, chunk_pattern: str) -> list[str]:
         master_filepath,
         "-f",
         "segment",
-        "-segment_time",
-        "30",
+        "-segment_times",
+        split_times,
         "-c",
         "copy",
         chunk_pattern,
