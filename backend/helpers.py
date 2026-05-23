@@ -41,15 +41,16 @@ def convert_to_wav(file: UploadFile) -> io.BytesIO:
         "pipe:0",
         "-af",
         (
+            "highpass=f=80,"
+            "loudnorm,"
             "silenceremove="
             "start_periods=1:"
             "start_silence=0.3:"
             "start_threshold=-50dB:"
             "stop_periods=-1:"
-            "stop_silence=1:"
-            "stop_threshold=-50dB,"
-            "highpass=f=80,"
-            "loudnorm"
+            "stop_duration=0.8:"
+            "stop_silence=0.3:"
+            "stop_threshold=-50dB"
         ),
         "-ac",
         "1",
