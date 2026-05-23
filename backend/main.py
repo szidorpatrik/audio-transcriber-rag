@@ -1,11 +1,15 @@
 import os
 import logging
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
+
+# Using a Session instead of raw requests modules
 import requests
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 
 # Backend module imports
 from models import AskRequest, SummarizeRequest
-from helpers import sanitize_filename, convert_to_wav
+from helpers import sanitize_filename, convert_to_wav, get_whisper_config
 from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 
 # ============================================================================
@@ -19,13 +23,27 @@ REQUEST_TIMEOUT = 300
 os.makedirs(DEBUG_DIR, exist_ok=True)
 
 # ============================================================================
-# LOGGING (Configured once globally)
+# LOGGING & CLIENT SESSION SETUP
 # ============================================================================
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# Configure automated retry strategy
+retry_strategy = Retry(
+    total=3,
+    backoff_factor=1,
+    status_forcelist=[502, 503, 504],
+    raise_on_status=False,
+)
+adapter = HTTPAdapter(max_retries=retry_strategy)
+
+# Centralized session that inherits our retry configurations
+http_client = requests.Session()
+http_client.mount("http://", adapter)
+http_client.mount("https://", adapter)
 
 app = FastAPI()
 
@@ -41,10 +59,7 @@ def ask(request: AskRequest):
 
     payload = {
         "messages": [
-            {
-                "role": "system",
-                "content": ASK_SYSTEM_PROMPT,
-            },
+            {"role": "system", "content": ASK_SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": f"Transcript:\n{audio_text}\n\nQuestion:\n{question}",
@@ -53,11 +68,11 @@ def ask(request: AskRequest):
     }
 
     try:
-        response = requests.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
+        response = http_client.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         return response.json()
     except requests.exceptions.RequestException as e:
-        logger.exception("LLM communication failed")
+        logger.exception("LLM communication failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"LLM communication error: {str(e)}"
         )
@@ -69,34 +84,32 @@ def summarize(request: SummarizeRequest):
 
     payload = {
         "messages": [
-            {
-                "role": "system",
-                "content": SUMMARIZE_SYSTEM_PROMPT,
-            },
+            {"role": "system", "content": SUMMARIZE_SYSTEM_PROMPT},
             {"role": "user", "content": f"Transcript:\n{audio_text}"},
         ]
     }
 
     try:
-        response = requests.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
+        response = http_client.post(LLM_URL, json=payload, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         return response.json()
     except requests.exceptions.RequestException as e:
-        logger.exception("LLM communication failed")
+        logger.exception("LLM communication failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"LLM communication error: {str(e)}"
         )
 
 
 @app.post("/transcribe")
-def transcribe(file: UploadFile = File(...), language: str = "None"):
+def transcribe(file: UploadFile = File(...), language: str = Form("None")):
     try:
         # 1. Convert audio using imported helper
         wav_buffer = convert_to_wav(file)
 
         # 2. Save debug copy using imported helper
         safe_filename = sanitize_filename(file.filename or "audio")
-        debug_filename = f"converted_{safe_filename}.wav"
+        truncated_name = safe_filename.split(".")[:-1]
+        debug_filename = f"{'_'.join(truncated_name)}.wav"
         debug_filepath = os.path.join(DEBUG_DIR, debug_filename)
 
         with open(debug_filepath, "wb") as debug_file:
@@ -105,20 +118,11 @@ def transcribe(file: UploadFile = File(...), language: str = "None"):
         logger.info("Saved converted audio to %s", debug_filepath)
 
         # 3. Whisper parameters
-        whisper_form_data = {
-            "language": language if language and language != "None" else "auto",
-            "beam_size": "5",
-            "best_of": "5",
-            # Structural safety nets for large-v3 stability
-            "condition_on_previous_text": "false",
-            "compression_ratio_threshold": "2.4",
-            "logprob_threshold": "-1.0",
-            "no_speech_threshold": "0.6",
-        }
+        whisper_form_data = get_whisper_config(language)
 
-        # 4. Send to Whisper container
+        # 4. Send to Whisper container using retry client
         wav_buffer.seek(0)
-        response = requests.post(
+        response = http_client.post(
             WHISPER_URL,
             files={"file": (debug_filename, wav_buffer, "audio/wav")},
             data=whisper_form_data,
@@ -141,20 +145,20 @@ def transcribe(file: UploadFile = File(...), language: str = "None"):
             )
 
         transcript = response_json.get("text", "").strip()
-        transcript = transcript.replace("\n", "")
         if not transcript:
             logger.warning("Whisper returned empty transcript.")
 
-        logger.info("Transcription completed successfully.")
+        transcript = transcript.replace("\n", "")
+        logger.info(f"Transcription completed successfully: {debug_filename}")
         return {"transcript": transcript}
 
     except HTTPException:
         raise
     except requests.exceptions.Timeout:
-        logger.exception("Whisper request timed out")
+        logger.exception("Whisper request timed out completely")
         raise HTTPException(status_code=504, detail="Whisper transcription timed out.")
     except requests.exceptions.RequestException as e:
-        logger.exception("Whisper connection failed")
+        logger.exception("Whisper connection failed permanently after retries")
         raise HTTPException(
             status_code=502, detail=f"Failed to connect to Whisper container: {str(e)}"
         )

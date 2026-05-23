@@ -7,6 +7,7 @@ from fastapi import HTTPException, UploadFile
 # Simply grab the logger for this module name
 logger = logging.getLogger(__name__)
 
+
 def sanitize_filename(filename: str) -> str:
     """
     Prevent unsafe filenames from reaching filesystem.
@@ -36,8 +37,10 @@ def convert_to_wav(file: UploadFile) -> io.BytesIO:
         "-hide_banner",
         "-loglevel",
         "error",
-        "-i", "pipe:0",
-        "-af", (
+        "-i",
+        "pipe:0",
+        "-af",
+        (
             "silenceremove="
             "start_periods=1:"
             "start_silence=0.3:"
@@ -48,9 +51,12 @@ def convert_to_wav(file: UploadFile) -> io.BytesIO:
             "highpass=f=80,"
             "loudnorm"
         ),
-        "-ac", "1",
-        "-ar", "16000",
-        "-f", "wav",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        "-f",
+        "wav",
         "pipe:1",
     ]
 
@@ -86,3 +92,16 @@ def convert_to_wav(file: UploadFile) -> io.BytesIO:
         raise HTTPException(
             status_code=500, detail=f"Audio conversion crashed: {str(e)}"
         )
+
+
+def get_whisper_config(language: str) -> dict[str, str]:
+    return {
+        "language": language if language and language != "None" else "auto",
+        "beam_size": "5",
+        "best_of": "5",
+        # Structural safety nets for large-v3 stability
+        "condition_on_previous_text": "false",
+        "compression_ratio_threshold": "2.4",
+        "logprob_threshold": "-1.0",
+        "no_speech_threshold": "0.6",
+    }

@@ -12,7 +12,6 @@ services:
       - render
     volumes:
       - ./models/whisper:/models
-      - ./backend/debug_audio:/app/debug_audio
     ports:
       - "8550:8080"
     shm_size: "8gb"
@@ -45,7 +44,7 @@ services:
       - whisper
       - llm
     volumes:
-      - ./media:/media
+      - ./backend/debug_audio:/app/debug_audio
     ports:
       - "8000:8000"
     networks:

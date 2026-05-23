@@ -17,4 +17,5 @@ models/llm/*
 models/whisper/*
 !models/whisper/.gitkeep
 
-debug_audio
+backend/debug_audio/*
+!backend/debug_audio/.gitkeep
