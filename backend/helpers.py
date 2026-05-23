@@ -151,6 +151,9 @@ def get_whisper_config(language: str) -> dict[str, str]:
 def get_segment_command(
     master_filepath: str, chunk_pattern: str, split_times: str = "30"
 ) -> list[str]:
+    is_explicit_list = "," in split_times
+    time_flag = "-segment_times" if is_explicit_list else "-segment_time"
+
     return [
         "ffmpeg",
         "-hide_banner",
@@ -160,7 +163,7 @@ def get_segment_command(
         master_filepath,
         "-f",
         "segment",
-        "-segment_times",
+        time_flag,
         split_times,
         "-c",
         "copy",
