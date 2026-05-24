@@ -1,56 +1,92 @@
 services:
+  db:
+    image: postgres:18-alpine
+    container_name: ${POSTGRES_CONTAINER_NAME}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - postgres_data:/var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    networks:
+      - rag-network
+
   whisper:
     build: ./whisper
-    container_name: whisper
+    container_name: ${WHISPER_CONTAINER_NAME}
+    restart: unless-stopped
     devices:
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
     security_opt:
-      - seccomp=unconfined
+      - seccomp:unconfined
     group_add:
       - video
       - render
     volumes:
       - ./models/whisper:/models
-    ports:
-      - "8550:8080"
     shm_size: "8gb"
     networks:
       - rag-network
 
   llm:
     build: ./llm
-    container_name: llm
+    container_name: ${LLM_CONTAINER_NAME}
+    restart: unless-stopped
     devices:
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
     security_opt:
-      - seccomp=unconfined
+      - seccomp:unconfined
     group_add:
       - video
       - render
     volumes:
       - ./models/llm:/models
     shm_size: "8gb"
-    ports:
-      - "8500:8080"
     networks:
       - rag-network
 
   backend:
     build: ./backend
-    container_name: backend
+    container_name: ${BACKEND_CONTAINER_NAME}
+    restart: unless-stopped
     depends_on:
-      - whisper
-      - llm
+      db:
+        condition: service_healthy
+      whisper:
+        condition: service_started
+      llm:
+        condition: service_started
+    environment:
+      - ENVIRONMENT=production
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
+      - WHISPER_URL=${WHISPER_URL}
+      - LLM_URL=${LLM_URL}
     volumes:
       - ./backend/debug_audio:/app/debug_audio
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT}:8000"
     networks:
       - rag-network
 
 networks:
   rag-network:
     driver: bridge
-    
+
+volumes:
+  postgres_data:
+    driver: local
+    name: rag_postgres_data

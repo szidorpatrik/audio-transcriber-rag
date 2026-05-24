@@ -1,5 +1,6 @@
 .venv
 .idea
+.env
 send-audio-text
 node_modules
 dist
