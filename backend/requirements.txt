@@ -3,3 +3,5 @@ fastapi
 requests
 python-multipart
 httpx
+psycopg2-binary
+pydantic-settings

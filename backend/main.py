@@ -7,9 +7,12 @@ import io
 import re
 import logging
 import httpx
+import contextlib
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from config import settings
 
 # Backend module imports
+from db import run_migrations
 from models import AskRequest, SummarizeRequest
 from helpers import (
     sanitize_filename,
@@ -19,13 +22,13 @@ from helpers import (
     clean_llm_transcript,
     get_dynamic_split_times,
 )
-from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT
+from prompts import ASK_SYSTEM_PROMPT, SUMMARIZE_SYSTEM_PROMPT, CLEANUP_PROMPT
 
 # ============================================================================
 # CONFIG
 # ============================================================================
-WHISPER_URL = "http://whisper:8080/inference"
-LLM_URL = "http://llm:8080/v1/chat/completions"
+WHISPER_URL = settings.WHISPER_URL
+LLM_URL = settings.LLM_URL
 DEBUG_DIR = "/app/debug_audio"
 REQUEST_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 
@@ -38,11 +41,32 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
-logger = logging.getLogger(__name__)
 
-# Connection Pool configuration for httpx AsyncClient
-limits = httpx.Limits(max_keepalive_connections=10, max_connections=20)
-async_client = httpx.AsyncClient(limits=limits, timeout=REQUEST_TIMEOUT)
+logger = logging.getLogger(__name__)
+async_client: httpx.AsyncClient
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Starting up application...")
+    try:
+        run_migrations()
+        logger.info("Database migrations completed successfully.")
+    except Exception as e:
+        logger.error(f"Migration failed: {e}", exc_info=True)
+
+    global async_client
+    limits = httpx.Limits(max_keepalive_connections=10, max_connections=20)
+    async_client = httpx.AsyncClient(limits=limits, timeout=REQUEST_TIMEOUT)
+
+    yield
+
+    logger.info("Shutting down application...")
+    await async_client.aclose()
+    logger.info("Async HTTP client successfully closed.")
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 # ============================================================================
@@ -90,8 +114,6 @@ async def async_post_with_retry(url: str, **kwargs) -> httpx.Response:
 
     raise httpx.RequestError("Max retries exceeded without receiving a response.")
 
-
-app = FastAPI()
 
 # ============================================================================
 # ENDPOINTS
@@ -211,7 +233,9 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
 
         if split_times:
             logger.info("Dynamic silence split points found: %s", split_times)
-            segment_command = get_segment_command(master_filepath, chunk_pattern, split_times)
+            segment_command = get_segment_command(
+                master_filepath, chunk_pattern, split_times
+            )
         else:
             logger.warning(
                 "No clear silence detected. Falling back to rigid 30s chunks."
@@ -257,13 +281,10 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
             current_form_data = whisper_form_data.copy()
 
             if previous_text:
-                cleaned_prompt = clean_llm_transcript(previous_text)
-                short_context = " ".join(cleaned_prompt.split()[-15:])
+                # Take last ~80-100 words
+                words = previous_text.split()
+                short_context = " ".join(words[-80:])
                 current_form_data["prompt"] = short_context
-            else:
-                current_form_data["prompt"] = (
-                    f"The primary language is {whisper_form_data['language']}."
-                )
 
             def read_chunk():
                 with open(chunk_path, "rb") as cf:
@@ -306,11 +327,13 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
         final_transcript = final_transcript.replace("\n", "")
         final_transcript = re.sub(r"\s+", " ", final_transcript).strip()
 
+        cleaned = await cleanup_transcript(final_transcript)
+
         logger.info(
             "Transcription process completed successfully. Merged %d segments.",
             total_chunks,
         )
-        return {"transcript": final_transcript}
+        return {"transcript_raw": final_transcript, "transcript_cleaned": cleaned}
 
     except HTTPException:
         raise
@@ -332,3 +355,24 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
             logger.info(
                 "Cleaned up temporary workspace segments for request %s", request_id
             )
+
+
+async def cleanup_transcript(raw_transcript: str) -> str:
+    payload = {
+        "messages": [
+            {"role": "system", "content": CLEANUP_PROMPT},
+            {"role": "user", "content": f"Raw Transcript:\n{raw_transcript}"},
+        ]
+    }
+
+    try:
+        response = await async_post_with_retry(LLM_URL, json=payload)
+        return response.json()["choices"][0]["message"]["content"].strip()
+    except (httpx.HTTPStatusError, httpx.RequestError) as e:
+        logger.exception("LLM communication failed during transcript cleanup")
+        raise HTTPException(
+            status_code=502, detail=f"LLM communication error during cleanup: {str(e)}"
+        )
+    except Exception as e:
+        logger.exception("Unexpected error during transcript cleanup")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
