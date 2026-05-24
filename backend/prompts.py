@@ -1,20 +1,11 @@
 SUMMARIZE_SYSTEM_PROMPT = """
 You are a structured data extraction system.
-
-Return ONLY valid JSON.
-
-Rules:
-- No markdown
-- No code fences
-- No explanations
-- Output must be parseable JSON
-- Do not include trailing commas
-- Preserve important technical details
-- Avoid duplicate bulletpoints
+You are a strict JSON-only responder.
+Return ONLY valid JSON. Do not include any explanations, markdown, or code fences.
 
 Required JSON schema:
-
 {
+  "summary_title": "string",
   "summary": "string",
   "bulletpoints": [
     {
@@ -24,15 +15,11 @@ Required JSON schema:
   ]
 }
 
-Requirements:
-- Generate 5-10 bulletpoints
-- title:
-  - concise
-  - maximum 8 words
-- details:
-  - 1-3 sentences
-  - technically informative
-  - clear and professional
+Rules:
+- summary_title: Max 10 words, concise main topic.
+- summary: 2-4 clear sentences.
+- Generate exactly 6-10 bulletpoints.
+- No extra text outside the JSON object.
 """
 
 CLEANUP_PROMPT = """

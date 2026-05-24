@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import glob
 import shutil
@@ -9,11 +10,12 @@ import logging
 import httpx
 import contextlib
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from pydantic_core import ValidationError
 from config import settings
 
 # Backend module imports
 from db import run_migrations
-from models import AskRequest, SummarizeRequest
+from models import AskRequest, SummarizeRequest, SummaryResponse
 from helpers import (
     sanitize_filename,
     convert_to_wav,
@@ -145,7 +147,7 @@ async def ask(request: AskRequest):
         )
 
 
-@app.post("/summarize")
+@app.post("/summarize", response_model=SummaryResponse)
 async def summarize(request: SummarizeRequest):
     """
     Stateless endpoint: Generates summary JSON from LLM but does NOT save it.
@@ -159,13 +161,52 @@ async def summarize(request: SummarizeRequest):
         ]
     }
 
+    raw_json = None
+    content_str = None
+
     try:
-        response = await async_post_with_retry(LLM_URL, json=payload)
-        return response.json()
-    except (httpx.HTTPStatusError, httpx.RequestError) as e:
-        logger.exception("LLM communication failed permanently after retries")
+        llm_response = await async_post_with_retry(LLM_URL, json=payload)
+
+        # Extract the actual content from OpenAI-style response
+        if isinstance(llm_response, dict) and "choices" in llm_response:
+            content_str = llm_response["choices"][0]["message"]["content"]
+        else:
+            content_str = (
+                llm_response.json()["choices"][0]["message"]["content"]
+                if hasattr(llm_response, "json")
+                else str(llm_response)
+            )
+
+        # Clean possible markdown/code fences
+        content_str = content_str.strip()
+        if content_str.startswith("```json"):
+            content_str = content_str.split("```json")[1]
+        if content_str.endswith("```"):
+            content_str = content_str.rsplit("```", 1)[0]
+
+        # Parse the JSON string
+        raw_json = json.loads(content_str)
+
+        # Validate with Pydantic
+        validated = SummaryResponse.model_validate(raw_json)
+
+        return validated
+
+    except json.JSONDecodeError as e:
+        logger.error(f"Failed to parse JSON from LLM: {e}")
+        if raw_json or "content_str" in locals():
+            logger.error(
+                f"Raw content was: {content_str if 'content_str' in locals() else raw_json}"
+            )
+        raise HTTPException(status_code=502, detail="LLM returned invalid JSON format.")
+
+    except ValidationError as e:
+        logger.error(f"LLM returned invalid structure: {e}")
+        if raw_json:
+            logger.error(f"Raw parsed JSON: {raw_json}")
         raise HTTPException(
-            status_code=502, detail=f"LLM communication error: {str(e)}"
+            status_code=502,
+            detail="LLM returned malformed summary structure. Please try again.",
         )
     except Exception as e:
         logger.exception("Unexpected error during summarization")
@@ -328,6 +369,15 @@ async def transcribe(file: UploadFile = File(...), language: str = Form("None"))
         final_transcript = re.sub(r"\s+", " ", final_transcript).strip()
 
         cleaned = await cleanup_transcript(final_transcript)
+
+        if not cleaned:
+            logger.warning("Transcript cleanup resulted in empty text.")
+            raise HTTPException(
+                status_code=500, detail="Transcript cleanup failed to produce output."
+            )
+
+        chunks = cleaned.split("\n\n")
+        chunks_count = len(chunks)
 
         logger.info(
             "Transcription process completed successfully. Merged %d segments.",
