@@ -16,7 +16,7 @@ def get_db_connection():
         dbname=config.settings.POSTGRES_DB,
         user=config.settings.POSTGRES_USER,
         password=config.settings.POSTGRES_PASSWORD,
-        host=config.settings.POSTGRES_CONTAINER_NAME,
+        host=config.settings.POSTGRES_HOST,
     )
 
 

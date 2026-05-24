@@ -136,17 +136,19 @@ async def get_dynamic_split_times(
 
 
 def get_whisper_config(language: str) -> dict[str, str]:
+    lang_code = language if language and language != "None" else "auto"
     return {
-        "lang": language if language and language != "None" else "auto",
+        "language": lang_code,
         "beam_size": "5",
         "best_of": "5",
-        # Structural safety nets for large-v3 stability
-        "condition_on_previous_text": "false",
+        # Enable conditioning on previous text to maintain language consistency
+        "condition_on_previous_text": "true",
         "compression_ratio_threshold": "2.0",
-        "logprob_threshold": "-1.0",
+        "logprob_threshold": "-0.5",
         "no_speech_threshold": "0.6",
         "temperature": "0.0",
-        "prompt": "Transcribe the following conversation accurately, including slang and swear words."
+        # Include language hint in prompt to improve language detection
+        "prompt": f"Transcribe accurately in {lang_code}. Include slang and swear words.",
     }
 
 
