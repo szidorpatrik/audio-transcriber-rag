@@ -1,7 +1,7 @@
 import logging
 from fastapi import FastAPI
 from core.lifespan import lifespan
-from routers import llm, transcription
+from routers import llm, transcription, database
 
 logging.basicConfig(
     level=logging.INFO,
@@ -11,3 +11,4 @@ logging.basicConfig(
 app = FastAPI(lifespan=lifespan)
 app.include_router(llm.router)
 app.include_router(transcription.router)
+app.include_router(database.router)
