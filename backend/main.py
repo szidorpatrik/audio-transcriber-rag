@@ -8,7 +8,9 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
 ) 
 
+#TODO: Fix error responses, currently logs what should be returned and returns what should be logged.
+
 app = FastAPI(lifespan=lifespan)
-app.include_router(llm.router)
-app.include_router(transcription.router)
-app.include_router(database.router)
+app.include_router(llm.router, prefix="/api") 
+app.include_router(transcription.router, prefix="/api")
+app.include_router(database.router, prefix="/api")
