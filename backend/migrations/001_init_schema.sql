@@ -1,5 +1,7 @@
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
 CREATE TABLE IF NOT EXISTS transcripts (
-    id SERIAL PRIMARY KEY,
+    id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
     filename VARCHAR(255) NOT NULL,
     raw_text TEXT NOT NULL,
     language VARCHAR(50) DEFAULT 'auto',
@@ -9,8 +11,8 @@ CREATE TABLE IF NOT EXISTS transcripts (
 );
 
 CREATE TABLE IF NOT EXISTS summaries (
-    id SERIAL PRIMARY KEY,
-    transcript_id INT NOT NULL UNIQUE,
+    id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
+    transcript_id uuid NOT NULL UNIQUE,
     summary_text TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -19,8 +21,8 @@ CREATE TABLE IF NOT EXISTS summaries (
 );
 
 CREATE TABLE IF NOT EXISTS summary_bulletpoints (
-    id SERIAL PRIMARY KEY,
-    summary_id INT NOT NULL,
+    id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
+    summary_id uuid NOT NULL,
     title VARCHAR(255) NOT NULL,
     details TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

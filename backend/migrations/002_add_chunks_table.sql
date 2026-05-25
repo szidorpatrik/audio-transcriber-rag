@@ -3,8 +3,8 @@ ALTER TABLE transcripts ADD COLUMN IF NOT EXISTS cleaned_text TEXT;
 
 -- Create chunks table
 CREATE TABLE IF NOT EXISTS transcript_chunks (
-    id SERIAL PRIMARY KEY,
-    transcript_id INT NOT NULL,
+    id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
+    transcript_id uuid NOT NULL,
     chunk_index INT NOT NULL,
     content TEXT NOT NULL,
     char_length INT GENERATED ALWAYS AS (length(content)) STORED,
