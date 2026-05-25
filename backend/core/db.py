@@ -1,6 +1,7 @@
 import os
 import glob
 import psycopg2
+import asyncpg
 import logging
 import config
 
@@ -10,8 +11,42 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Connection pool for async operations
+_db_pool = None
+
+
+async def init_db_pool():
+    """Initialize async connection pool"""
+    global _db_pool
+    _db_pool = await asyncpg.create_pool(
+        host=config.settings.POSTGRES_HOST,
+        port=config.settings.POSTGRES_PORT,
+        user=config.settings.POSTGRES_USER,
+        password=config.settings.POSTGRES_PASSWORD,
+        database=config.settings.POSTGRES_DB,
+        min_size=5,
+        max_size=20,
+    )
+    logger.info("Database connection pool initialized")
+
+
+async def close_db_pool():
+    """Close async connection pool"""
+    global _db_pool
+    if _db_pool:
+        await _db_pool.close()
+        logger.info("Database connection pool closed")
+
+
+async def get_db_pool():
+    """Get the async connection pool"""
+    if _db_pool is None:
+        raise RuntimeError("Database pool not initialized. Call init_db_pool() first.")
+    return _db_pool
+
 
 def get_db_connection():
+    """Get synchronous connection for migrations"""
     return psycopg2.connect(
         dbname=config.settings.POSTGRES_DB,
         user=config.settings.POSTGRES_USER,

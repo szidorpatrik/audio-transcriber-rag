@@ -1,11 +1,17 @@
 from fastapi import APIRouter
-from models import AskRequest, SummarizeRequest, SummaryResponse
+from models import (
+    AskRequest,
+    AskResponse,
+    SummarizeRequest,
+    SummaryResponse,
+    SuccessResponse,
+)
 from services.llm_service import ask_llm, summarize_llm
 
-router = APIRouter()
+router = APIRouter(tags=["llm"])
 
 
-@router.post("/ask")
+@router.post("/ask", response_model=AskResponse)
 async def ask(request: AskRequest):
     return await ask_llm(request.audio_text, request.question)
 
@@ -20,21 +26,21 @@ async def summarize(request: SummarizeRequest):
 # ============================================================================
 
 
-@router.post("/summaries")
+@router.post("/summaries", response_model=SuccessResponse)
 async def create_and_save_summary(request: SummarizeRequest):
-    return {"message": "Summary successfully created and stored in database."}
+    return SuccessResponse(message="Summary successfully created and stored in database.")
 
 
-@router.get("/summaries")
+@router.get("/summaries", response_model=list)
 async def get_all_summaries():
     return []
 
 
-@router.get("/summaries/{summary_id}")
+@router.get("/summaries/{summary_id}", response_model=dict)
 async def get_summary(summary_id: int):
     return {"summary_id": summary_id}
 
 
-@router.put("/summaries/{summary_id}")
+@router.put("/summaries/{summary_id}", response_model=SuccessResponse)
 async def update_summary(summary_id: int, request: SummarizeRequest):
-    return {"message": f"Summary {summary_id} updated successfully."}
+    return SuccessResponse(message=f"Summary {summary_id} updated successfully.")

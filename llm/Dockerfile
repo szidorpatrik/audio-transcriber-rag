@@ -35,5 +35,5 @@ echo 'Starting llama-server with 64k context...' && \
     -c 65536 \
     --rope-scaling yarn \
     --yarn-ext-factor 2.0 \
-    --n-gpu-layers 999 \
     -fa on"]
+    

@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 async def ask_llm(audio_text: str, question: str) -> dict:
+    # TODO
     payload = {
         "messages": [
             {"role": "system", "content": ASK_SYSTEM_PROMPT},
@@ -112,3 +113,4 @@ async def cleanup_transcript(raw_transcript: str) -> str:
     except Exception as e:
         logger.exception("Unexpected error during transcript cleanup")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
