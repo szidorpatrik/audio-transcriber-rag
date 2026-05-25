@@ -82,6 +82,17 @@ services:
     networks:
       - rag-network
 
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    restart: unless-stopped
+    environment:
+      - FRONTEND_PORT=${FRONTEND_PORT:-8080}
+    ports:
+      - "${FRONTEND_PORT}:${FRONTEND_PORT}"
+    networks:
+      - rag-network
+
 networks:
   rag-network:
     driver: bridge
