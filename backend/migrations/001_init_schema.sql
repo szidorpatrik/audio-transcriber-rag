@@ -2,8 +2,11 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TABLE IF NOT EXISTS transcripts (
     id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
+    title VARCHAR(255) NOT NULL DEFAULT 'Untitled Transcript',
+    description VARCHAR(255),
     filename VARCHAR(255) NOT NULL,
     raw_text TEXT NOT NULL,
+    cleaned_text TEXT,
     language VARCHAR(50) DEFAULT 'auto',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

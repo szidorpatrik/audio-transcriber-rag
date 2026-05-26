@@ -1,6 +1,3 @@
--- Add cleaned_text column
-ALTER TABLE transcripts ADD COLUMN IF NOT EXISTS cleaned_text TEXT;
-
 -- Create chunks table
 CREATE TABLE IF NOT EXISTS transcript_chunks (
     id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
