@@ -14,6 +14,7 @@
       "@router": ["./src/router/index.ts"],
       "@utils/*": ["./src/utils/*"],
       "@components/*": ["./src/components/*"],
+      "@composables/*": ["./src/composables/*"],
       "@layouts/*": ["./src/layouts/*"],
       "@ui/*": ["./src/components/ui/*"],
       "@assets/*": ["./src/assets/*"],
