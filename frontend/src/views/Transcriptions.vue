@@ -10,13 +10,14 @@ const router = useRouter();
 const actions = ref<{
     title: string,
     language: string,
+    filename: string,
     description: string,
     icon: string,
     to: string
 }[]>([]);
 
 onMounted(async () => {
-    const response = await transcriptService.getTranscriptions();
+    const response = await transcriptService.getTranscripts();
     
     if (!response.data) {
         console.warn('No transcriptions found');
@@ -28,8 +29,9 @@ onMounted(async () => {
     transcripts.value.forEach(x => {
         const createdAt = new Date(x.created_at);
         actions.value.push({
-            title: x.filename,
+            title: x.title,
             language: x.language,
+            filename: x.filename,
             description: `Created at ${createdAt.toLocaleDateString()} ${createdAt.toLocaleTimeString()}`,
             icon: 'i-lucide-file-text',
             to: `/transcriptions/${x.id}`
@@ -42,48 +44,64 @@ const navigate = (path: string) => {
 </script>
 
 <template>
-    <h1 class="text-4xl font-bold">
-        Transcriptions
-    </h1>
+    <section class="space-y-6">
+        <header>
+            <h1 class="text-4xl font-bold">
+                Transcriptions
+            </h1>
+        </header>
 
-    <template v-if="transcripts.length === 0">
-        <div class="text-muted mt-4">
+        <div
+             v-if="transcripts.length === 0"
+             class="text-muted">
             No transcriptions found.
         </div>
-    </template>
 
-    <template v-else>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 w-full">
+        <div
+             v-else
+             class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             <UCard
-                   v-for="action in actions"
-                   :key="action.title"
-                   class="cursor-pointer hover:scale-101 hover:shadow-xl transition-all duration-200"
-                   @click="navigate(action.to)">
-                <div class="flex items-center gap-4">
+                   v-for="transcript in transcripts"
+                   :key="transcript.id"
+                   class="cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:shadow-xl"
+                   @click="navigate(transcript.id)">
+                <div class="flex gap-4">
                     <div
-                         class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                         class="flex size-12 items-center justify-center rounded-xl bg-primary/10 shrink-0">
                         <UIcon
-                               :name="action.icon"
+                               name="i-lucide-file-text"
                                class="text-2xl text-primary" />
                     </div>
 
-                    <div>
-                        <h2 class="text-xl font-semibold">
-                            {{ action.title }}
-                        </h2>
+                    <div class="min-w-0 space-y-2">
+                        <div>
+                            <h2 class="text-xl font-semibold truncate">
+                                {{ transcript.title }}
+                            </h2>
 
-                        <p class="text-sm text-muted">
-                            Language: {{ action.language }}
-                        </p>
+                            <p class="text-sm text-muted">
+                                {{ transcript.description || "No description available." }}
+                            </p>
+                        </div>
 
-                        <p class="text-sm text-muted">
-                            {{ action.description }}
-                        </p>
+                        <div class="text-sm text-muted space-y-1">
+                            <p>
+                                <span class="font-medium text-default">
+                                    Language:
+                                </span>
+                                {{ transcript.language }}
+                            </p>
+
+                            <p class="truncate">
+                                <span class="font-medium text-default">
+                                    Filename:
+                                </span>
+                                {{ transcript.filename }}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </UCard>
         </div>
-    </template>
-
-
+    </section>
 </template>

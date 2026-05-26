@@ -1,8 +1,11 @@
 <script lang="ts" setup>
-import { apiFetch } from '@api'
-import type { SelectItem, SelectMenuItem } from '@nuxt/ui'
-import type { TranscriptionResponse } from '@types'
+import type { SelectMenuItem } from '@nuxt/ui'
+import { transcriptService } from '@services/transcriptService'
 import { ref } from 'vue'
+
+const rawText = defineModel<string>("rawText")
+const cleanedText = defineModel<string>("cleanedText")
+const filename = defineModel<string>("filename")
 
 const file = ref<File | null>(null)
 const items = ref([
@@ -14,39 +17,26 @@ const items = ref([
 ] satisfies SelectMenuItem[])
 
 const language = ref(items.value[0])
-
-const loading = ref(false)
-const transcriptionRaw = ref('')
-const transcriptionCleaned = ref('')
 const error = ref('')
 
 
 async function handleUpload() {
     if (!file.value) return
-
-    loading.value = true
-
-    const formData = new FormData()
-
-    formData.append('file', file.value)
-    formData.append('language', language.value?.value || 'auto')
-
-    const result = await apiFetch<TranscriptionResponse>(
-        '/transcribe',
-        {
-            method: 'POST',
-            body: formData,
-        }
-    )
-
-    loading.value = false
-
-    if (result.error) {
+    if (!language.value) {
+        error.value = 'Please select a language'
         return
     }
 
-    transcriptionRaw.value = result.data?.transcript_raw || ''
-    transcriptionCleaned.value = result.data?.transcript_cleaned || ''
+    const result = await transcriptService.getFileTranscription(file.value, language.value?.value || 'auto')
+
+    if (result.error) {
+        error.value = 'Failed to transcribe the file'
+        return
+    }
+
+    filename.value = file.value.name
+    rawText.value = result.data?.transcript_raw || ''
+    cleanedText.value = result.data?.transcript_cleaned || ''
 }
 
 function onFileChange(event: Event) {
@@ -79,7 +69,6 @@ function onFileChange(event: Event) {
         </template>
 
         <div class="space-y-4">
-
             <USelectMenu class="w-full" v-model="language" :items="items" placeholder="Select a language" />
 
             <!-- <UFileUpload v-model="file" :accept="'audio/*,video/*'" @change="(e) => onFileChange(e)" label="Drop your audio/video files here" class="w-full h-full" /> -->
@@ -90,33 +79,6 @@ function onFileChange(event: Event) {
             </UButton>
 
             <UAlert v-if="error" color="error" variant="soft" :title="error" />
-
         </div>
     </UCard>
-
-    <div class="w-full h-full flex flex-col lg:flex-row gap-4 justify-center">
-        <UCard v-if="transcriptionRaw" class="w-full h-full flex flex-col">
-            <template #header>
-                <h2 class="text-xl font-semibold">
-                    Raw Transcription
-                </h2>
-            </template>
-
-            <div class="flex-1">
-                <UTextarea :model-value="transcriptionRaw" readonly :autoresize="true" class="w-full h-full overflow-y-auto" />
-            </div>
-        </UCard>
-
-        <UCard v-if="transcriptionCleaned" class="w-full h-full flex flex-col">
-            <template #header>
-                <h2 class="text-xl font-semibold">
-                    Cleaned Transcription
-                </h2>
-            </template>
-
-            <div class="flex-1">
-                <UTextarea :model-value="transcriptionCleaned" readonly :autoresize="true" class="w-full h-full overflow-y-auto" />
-            </div>
-        </UCard>
-    </div>
 </template>
