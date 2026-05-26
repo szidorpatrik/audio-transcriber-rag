@@ -13,7 +13,7 @@ export const transcriptService = {
         })
     },
 
-    async getTranscriptions() {
+    async getTranscripts() {
         return apiFetch<TranscriptResponse[]>('/transcripts')
     }
 }
