@@ -42,14 +42,6 @@ async function handleUpload() {
     loading.value = false
 
     if (result.error) {
-        if (result.error.type === 'validation') {
-            error.value = result.error.detail
-                .map((e) => e.msg)
-                .join(', ')
-        } else {
-            error.value = result.error.detail
-        }
-
         return
     }
 
@@ -79,7 +71,7 @@ function onFileChange(event: Event) {
 </script>
 
 <template>
-    <UCard class="max-w-sm mx-auto">
+    <UCard class="max-w-sm mx-auto min-w-xs">
         <template #header>
             <h2 class="text-xl font-semibold">
                 Audio Transcription
@@ -90,6 +82,7 @@ function onFileChange(event: Event) {
 
             <USelectMenu class="w-full" v-model="language" :items="items" placeholder="Select a language" />
 
+            <!-- <UFileUpload v-model="file" :accept="'audio/*,video/*'" @change="(e) => onFileChange(e)" label="Drop your audio/video files here" class="w-full h-full" /> -->
             <UInput class="min-w-full" type="file" accept="audio/*,video/*" @change="onFileChange" />
 
             <UButton block loading-auto :disabled="!file" @click="handleUpload">
