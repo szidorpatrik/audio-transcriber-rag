@@ -16,6 +16,7 @@ from helpers import (
     get_segment_command,
     get_dynamic_split_times,
 )
+from models import TranscriptionResponse
 from services.llm_service import cleanup_transcript
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ DEBUG_DIR = "/app/debug_audio"
 os.makedirs(DEBUG_DIR, exist_ok=True)
 
 
-async def transcribe_audio(file: UploadFile, language: str) -> dict:
+async def transcribe_audio(file: UploadFile, language: str) -> TranscriptionResponse:
     request_id = str(uuid.uuid7())
     chunk_dir = os.path.join(DEBUG_DIR, f"chunks_{request_id}")
     os.makedirs(chunk_dir, exist_ok=True)
@@ -60,7 +61,9 @@ async def transcribe_audio(file: UploadFile, language: str) -> dict:
                 master_filepath, chunk_pattern, split_times
             )
         else:
-            logger.warning("No clear silence detected. Falling back to rigid 30s chunks.")
+            logger.warning(
+                "No clear silence detected. Falling back to rigid 30s chunks."
+            )
             segment_command = get_segment_command(master_filepath, chunk_pattern, "30")
 
         slice_process = await asyncio.create_subprocess_exec(
@@ -106,7 +109,9 @@ async def transcribe_audio(file: UploadFile, language: str) -> dict:
                 words = previous_text.split()
                 short_context = " ".join(words[-80:])
                 # Append context to existing prompt to preserve language hint
-                current_form_data["prompt"] = f"{whisper_form_data['prompt']} Context: {short_context}"
+                current_form_data["prompt"] = (
+                    f"{whisper_form_data['prompt']} Context: {short_context}"
+                )
 
             def read_chunk():
                 with open(chunk_path, "rb") as cf:
@@ -159,14 +164,17 @@ async def transcribe_audio(file: UploadFile, language: str) -> dict:
                 status_code=500, detail="Transcript cleanup failed to produce output."
             )
 
-        chunks = cleaned.split("\n\n")
-        chunks_count = len(chunks)
-
         logger.info(
             "Transcription process completed successfully. Merged %d segments.",
             total_chunks,
         )
-        return {"transcript_raw": final_transcript, "transcript_cleaned": cleaned}
+
+        response = TranscriptionResponse(
+            filename=safe_filename,
+            transcript_raw=final_transcript,
+            transcript_cleaned=cleaned,
+        )
+        return response
 
     except HTTPException:
         raise

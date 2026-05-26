@@ -8,26 +8,26 @@ All queries are parameterized for safe execution with asyncpg
 # ============================================================================
 
 TRANSCRIPT_INSERT = """
-INSERT INTO transcripts (filename, raw_text, language)
-VALUES ($1, $2, $3)
+INSERT INTO transcripts (title, filename, raw_text, language)
+VALUES ($1, $2, $3, $4)
 RETURNING id, filename, raw_text, cleaned_text, language, created_at, updated_at, deleted_at;
 """
 
 TRANSCRIPT_SELECT_ALL = """
-SELECT id, filename, language, created_at, updated_at, deleted_at
+SELECT *
 FROM transcripts
 WHERE deleted_at IS NULL
 ORDER BY created_at DESC;
 """
 
 TRANSCRIPT_SELECT_BY_ID = """
-SELECT id, filename, raw_text, cleaned_text, language, created_at, updated_at, deleted_at
+SELECT *
 FROM transcripts
 WHERE id = $1 AND deleted_at IS NULL;
 """
 
 TRANSCRIPT_SELECT_BY_FILENAME = """
-SELECT id, filename, language, created_at, updated_at, deleted_at
+SELECT *
 FROM transcripts
 WHERE filename ILIKE $1 AND deleted_at IS NULL
 ORDER BY created_at DESC;
@@ -35,7 +35,7 @@ ORDER BY created_at DESC;
 
 TRANSCRIPT_UPDATE = """
 UPDATE transcripts
-SET cleaned_text = $2, language = $3, updated_at = CURRENT_TIMESTAMP
+SET title = $2, cleaned_text = $3, language = $4, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING id, filename, raw_text, cleaned_text, language, created_at, updated_at, deleted_at;
 """
@@ -71,14 +71,14 @@ RETURNING id, chunk_index;
 """
 
 CHUNK_SELECT_ALL = """
-SELECT id, transcript_id, chunk_index, content, char_length, token_estimate, metadata, created_at, updated_at, deleted_at
+SELECT *
 FROM transcript_chunks
 WHERE transcript_id = $1 AND deleted_at IS NULL
 ORDER BY chunk_index ASC;
 """
 
 CHUNK_SELECT_BY_ID = """
-SELECT id, transcript_id, chunk_index, content, char_length, token_estimate, metadata, created_at, updated_at, deleted_at
+SELECT *
 FROM transcript_chunks
 WHERE id = $1 AND deleted_at IS NULL;
 """
@@ -128,7 +128,7 @@ RETURNING id, transcript_id, summary_text, created_at, updated_at, deleted_at;
 """
 
 SUMMARY_SELECT_ALL = """
-SELECT id, transcript_id, summary_text, created_at, updated_at, deleted_at
+SELECT *
 FROM summaries
 WHERE deleted_at IS NULL
 ORDER BY created_at DESC;
@@ -141,7 +141,7 @@ WHERE s.id = $1 AND s.deleted_at IS NULL;
 """
 
 SUMMARY_SELECT_BY_TRANSCRIPT = """
-SELECT id, transcript_id, summary_text, created_at, updated_at, deleted_at
+SELECT *
 FROM summaries
 WHERE transcript_id = $1 AND deleted_at IS NULL;
 """
@@ -191,14 +191,14 @@ RETURNING id, title;
 """
 
 BULLETPOINT_SELECT_ALL = """
-SELECT id, summary_id, title, details, created_at, updated_at, deleted_at
+SELECT *
 FROM summary_bulletpoints
 WHERE summary_id = $1 AND deleted_at IS NULL
 ORDER BY created_at ASC;
 """
 
 BULLETPOINT_SELECT_BY_ID = """
-SELECT id, summary_id, title, details, created_at, updated_at, deleted_at
+SELECT *
 FROM summary_bulletpoints
 WHERE id = $1 AND deleted_at IS NULL;
 """
@@ -259,6 +259,7 @@ ORDER BY s.created_at DESC;
 TRANSCRIPT_WITH_ALL_DATA = """
 SELECT 
   t.id,
+  t.title,
   t.filename,
   t.language,
   t.created_at,
