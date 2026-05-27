@@ -10,7 +10,7 @@ All queries are parameterized for safe execution with asyncpg
 TRANSCRIPT_INSERT = """
 INSERT INTO transcripts (title, filename, raw_text, language)
 VALUES ($1, $2, $3, $4)
-RETURNING id, filename, raw_text, cleaned_text, language, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 TRANSCRIPT_SELECT_ALL = """

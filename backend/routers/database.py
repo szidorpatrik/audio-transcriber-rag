@@ -40,7 +40,7 @@ router = APIRouter(prefix="", tags=["database"])
 async def create_transcript(request: CreateTranscriptRequest):
     """Create a new transcript"""
     try:
-        result = await db_service.insert_transcript(request.filename, request.raw_text, request.language)
+        result = await db_service.insert_transcript(request.title, request.filename, request.raw_text, request.language)
         if not result:
             raise HTTPException(status_code=500, detail="Failed to create transcript")
         print(f"Created transcript with ID: {result}")
