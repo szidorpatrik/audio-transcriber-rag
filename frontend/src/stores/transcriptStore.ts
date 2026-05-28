@@ -1,12 +1,12 @@
-import type { TranscriptResponse } from "@types";
+import type { SummarizeResponse, CreateTranscriptRequest, TranscriptListItemResponse, TranscriptSummary, TranscriptResponse } from "@types";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { transcriptService } from "@services/transcriptService";
 
 // Compare functions
 const compareDate = (
-    a: TranscriptResponse,
-    b: TranscriptResponse,
+    a: TranscriptListItemResponse,
+    b: TranscriptListItemResponse,
     isDesc = true
 ) => {
     const diff =
@@ -17,8 +17,8 @@ const compareDate = (
 };
 
 const compareName = (
-    a: TranscriptResponse,
-    b: TranscriptResponse,
+    a: TranscriptListItemResponse,
+    b: TranscriptListItemResponse,
     isDesc = false
 ) => {
     const diff = a.filename.localeCompare(b.filename);
@@ -27,13 +27,14 @@ const compareName = (
 };
 
 export const useTranscriptStore = defineStore("transcript", () => {
+    const transcriptListItems = ref<TranscriptListItemResponse[]>([]);
     const transcripts = ref<TranscriptResponse[]>([]);
 
     // Getters
-    const transcriptCount = computed(() => transcripts.value.length);
+    const transcriptCount = computed(() => transcriptListItems.value.length);
 
     const recentTranscripts = computed(() => (count: number = 5) =>
-        transcripts.value.slice(0, count)
+        transcriptListItems.value.slice(0, count)
     );
 
     const getTranscriptById = computed(() => (id: string) =>
@@ -41,15 +42,15 @@ export const useTranscriptStore = defineStore("transcript", () => {
     );
 
     const getTranscriptsByLanguage = computed(() => (language: string) =>
-        transcripts.value.filter(t => t.language === language)
+        transcriptListItems.value.filter(t => t.language === language)
     );
 
     const getTranscriptsSortedByDate = computed(() => (isDesc = false) =>
-        [...transcripts.value].sort((a, b) => compareDate(a, b, isDesc))
+        [...transcriptListItems.value].sort((a, b) => compareDate(a, b, isDesc))
     );
 
     const getTranscriptsSortedByName = computed(() => (isDesc = false) =>
-        [...transcripts.value].sort((a, b) => compareName(a, b, isDesc))
+        [...transcriptListItems.value].sort((a, b) => compareName(a, b, isDesc))
     );
 
     // Actions
@@ -57,26 +58,51 @@ export const useTranscriptStore = defineStore("transcript", () => {
         const res = await transcriptService.getTranscripts();
 
         if (res.data) {
-            transcripts.value = [...res.data].sort(compareDate);
+            transcriptListItems.value = [...res.data].sort(compareDate);
             return true;
         }
 
         return false;
     };
 
-    const createTranscript = (transcript: TranscriptResponse) => {
-        transcripts.value.push(transcript);
+    const loadTranscriptById = async (id: string) => {
+        const res = await transcriptService.getTranscriptById(id);
+
+        if (res.data) {
+            const existing = transcripts.value.find(t => t.id === id);
+
+            if (!existing) {
+                transcripts.value.push(res.data);
+            }
+
+            return res.data;
+        }
+
+        return null;
+    };
+
+    const createTranscript = async (req: CreateTranscriptRequest): Promise<TranscriptResponse | null> => {
+        const res = await transcriptService.createTranscript(req);
+
+        if (!res.data) {
+            return null;
+        }
+
+        transcripts.value.push(res.data);
+        return res.data;
     }
 
     return {
         transcripts,
         transcriptCount,
+        transcriptListItems,
         recentTranscripts,
         getTranscriptById,
         getTranscriptsByLanguage,
         getTranscriptsSortedByDate,
         getTranscriptsSortedByName,
         loadTranscripts,
+        loadTranscriptById,
         createTranscript,
     };
 });

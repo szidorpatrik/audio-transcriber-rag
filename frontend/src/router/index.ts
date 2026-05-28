@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppView from '@views/AppView.vue'
-import Transcriptions from '@views/Transcriptions.vue'
-import TranscriptionsNew from '@views/TranscriptionsNew.vue'
-import TranscriptionDetail from '@views/TranscriptionDetail.vue'
+import Transcripts from '@views/Transcripts.vue'
+import TranscriptsNew from '@views/TranscriptsNew.vue'
+import TranscriptDetails from '@views/TranscriptDetails.vue'
 
 
 const router = createRouter({
@@ -14,19 +14,19 @@ const router = createRouter({
             component: AppView
         },
         {
-            path: '/transcriptions',
-            name: 'transcriptions',
-            component: Transcriptions
+            path: '/transcripts',
+            name: 'transcripts',
+            component: Transcripts
         },
         {
-            path: '/transcriptions/new',
-            name: 'transcriptions-new',
-            component: TranscriptionsNew
+            path: '/transcripts/new',
+            name: 'transcripts-new',
+            component: TranscriptsNew
         },
         {
-            path: '/transcriptions/:id',
-            name: 'transcriptions-detail',
-            component: TranscriptionDetail,
+            path: '/transcripts/:id',
+            name: 'transcripts-detail',
+            component: TranscriptDetails,
             props: true
         },
     ]

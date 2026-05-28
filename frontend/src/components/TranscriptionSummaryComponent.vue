@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SummaryRequest, SummaryResponse } from '@types'
+import type { CreateTranscriptRequest, SummarizeRequest, SummarizeResponse } from '@types'
 import { summaryService } from '@services/summaryService'
 import { onMounted } from 'vue';
 
@@ -7,22 +7,25 @@ const props = defineProps({
     text: String,
 })
 
-const summary = defineModel<SummaryResponse | null>("summary")
+const summary = defineModel<SummarizeResponse | null>("summary")
+const createTranscriptRequest = defineModel<CreateTranscriptRequest>("createTranscriptRequest")
 
 
 onMounted(async () => {
-    const payload: SummaryRequest = {
+    const payload: SummarizeRequest = {
         audio_text: props.text || '',
     }
 
     const result = await summaryService.SummarizeTranscript(payload)
 
-    if (result.error) {
+    if (!result.data) {
         console.error('Failed to summarize the transcript');
         return;
     }
 
     summary.value = result.data;
+    createTranscriptRequest.value!.title = result.data.summary_title
+    createTranscriptRequest.value!.description = result.data.summary
 })
 </script>
 

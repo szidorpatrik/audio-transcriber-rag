@@ -5,16 +5,16 @@ const router = useRouter()
 
 const actions = [
     {
-        title: 'New Transcription',
-        description: 'Create a new transcription',
+        title: 'New Transcript',
+        description: 'Create a new transcript',
         icon: 'i-lucide-plus',
-        to: '/transcriptions/new'
+        to: '/transcripts/new'
     },
     {
-        title: 'Transcriptions',
-        description: 'View all transcriptions',
+        title: 'Transcripts',
+        description: 'View all transcripts',
         icon: 'i-lucide-files',
-        to: '/transcriptions'
+        to: '/transcripts'
     }
 ]
 

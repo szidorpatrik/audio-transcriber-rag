@@ -2,10 +2,12 @@
 import type { SelectMenuItem } from '@nuxt/ui'
 import { transcriptService } from '@services/transcriptService'
 import { ref } from 'vue'
+import type { CreateTranscriptRequest, TranscriptListItemResponse } from '@types'
 
 const rawText = defineModel<string>("rawText")
 const cleanedText = defineModel<string>("cleanedText")
 const filename = defineModel<string>("filename")
+const createTranscriptRequest = defineModel<CreateTranscriptRequest>("createTranscriptRequest")
 
 const file = ref<File | null>(null)
 const items = ref([
@@ -29,7 +31,7 @@ async function handleUpload() {
 
     const result = await transcriptService.getFileTranscription(file.value, language.value?.value || 'auto')
 
-    if (result.error) {
+    if (!result.data) {
         error.value = 'Failed to transcribe the file'
         return
     }
@@ -37,6 +39,15 @@ async function handleUpload() {
     filename.value = file.value.name
     rawText.value = result.data?.transcript_raw || ''
     cleanedText.value = result.data?.transcript_cleaned || ''
+
+    createTranscriptRequest.value = {
+        title: '',
+        description: null,
+        filename: file.value.name,
+        language: language.value?.value || 'auto',
+        raw_text: result.data.transcript_raw,
+        cleaned_text: result.data.transcript_cleaned
+    }
 }
 
 function onFileChange(event: Event) {

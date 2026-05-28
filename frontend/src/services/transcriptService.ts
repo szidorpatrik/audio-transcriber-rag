@@ -1,5 +1,5 @@
 import { apiFetch } from '@utils/api'
-import type { TranscriptionResponse, TranscriptResponse } from '@types'
+import type { CreateTranscriptRequest, TranscriptionResponse, TranscriptListItemResponse, TranscriptResponse } from '@types'
 
 export const transcriptService = {
     async getFileTranscription(file: File, language: string = 'auto') {
@@ -14,6 +14,17 @@ export const transcriptService = {
     },
 
     async getTranscripts() {
-        return apiFetch<TranscriptResponse[]>('/transcripts')
-    }
+        return apiFetch<TranscriptListItemResponse[]>('/transcripts')
+    },
+
+    async getTranscriptById(id: string) {
+        return apiFetch<TranscriptResponse>(`/transcripts/${id}`)
+    },
+
+    async createTranscript(payload: CreateTranscriptRequest) {
+        return apiFetch<TranscriptResponse>('/transcripts', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        })
+    },
 }

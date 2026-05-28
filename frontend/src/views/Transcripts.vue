@@ -1,70 +1,42 @@
 <script setup lang="ts">
-import { transcriptService } from '@services/transcriptService';
-import type { TranscriptResponse } from '@types';
-import { onMounted, ref } from 'vue';
+import { onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useTranscriptStore } from '@stores/transcriptStore';
 
-const transcripts = ref<TranscriptResponse[]>([]);
 const router = useRouter();
+const transcriptStore = useTranscriptStore();
 
-const actions = ref<{
-    title: string,
-    language: string,
-    filename: string,
-    description: string,
-    icon: string,
-    to: string
-}[]>([]);
-
-onMounted(async () => {
-    const response = await transcriptService.getTranscripts();
-    
-    if (!response.data) {
-        console.warn('No transcriptions found');
-        return;
-    }
-
-    transcripts.value.push(...response.data);
-
-    transcripts.value.forEach(x => {
-        const createdAt = new Date(x.created_at);
-        actions.value.push({
-            title: x.title,
-            language: x.language,
-            filename: x.filename,
-            description: `Created at ${createdAt.toLocaleDateString()} ${createdAt.toLocaleTimeString()}`,
-            icon: 'i-lucide-file-text',
-            to: `/transcriptions/${x.id}`
-        })
-    })
-});
 const navigate = (path: string) => {
     router.push(path)
 }
+
+onMounted(async () => {
+    await transcriptStore.loadTranscripts();
+});
 </script>
 
 <template>
     <section class="space-y-6">
         <header>
             <h1 class="text-4xl font-bold">
-                Transcriptions
+                Transcripts
             </h1>
         </header>
 
         <div
-             v-if="transcripts.length === 0"
+             v-if="transcriptStore.transcriptListItems.length === 0"
              class="text-muted">
-            No transcriptions found.
+            No transcripts found.
         </div>
 
         <div
              v-else
              class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             <UCard
-                   v-for="transcript in transcripts"
+                   v-for="transcript in transcriptStore.transcriptListItems"
                    :key="transcript.id"
                    class="cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:shadow-xl"
-                   @click="navigate(transcript.id)">
+                   @click="navigate(`/transcripts/${transcript.id}`)">
                 <div class="flex gap-4">
                     <div
                          class="flex size-12 items-center justify-center rounded-xl bg-primary/10 shrink-0">

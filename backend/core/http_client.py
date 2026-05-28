@@ -2,7 +2,7 @@ import asyncio
 import logging
 import httpx
 
-REQUEST_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
+REQUEST_TIMEOUT = httpx.Timeout(1200.0, connect=10.0)
 
 logger = logging.getLogger(__name__)
 _async_client: httpx.AsyncClient | None = None
