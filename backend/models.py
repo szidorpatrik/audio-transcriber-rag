@@ -138,7 +138,6 @@ class TranscriptResponse(BaseModel):
     language: str = Field(..., description="Language code")
     created_at: datetime
     updated_at: datetime
-    deleted_at: Optional[datetime] = None
     chunks: Optional[List[TranscriptChunkResponse]] = Field(
         None, description="Associated chunks"
     )

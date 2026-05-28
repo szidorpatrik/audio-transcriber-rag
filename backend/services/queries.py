@@ -8,8 +8,8 @@ All queries are parameterized for safe execution with asyncpg
 # ============================================================================
 
 TRANSCRIPT_INSERT = """
-INSERT INTO transcripts (title, filename, raw_text, language)
-VALUES ($1, $2, $3, $4)
+INSERT INTO transcripts (title, description, filename, raw_text, cleaned_text, language)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 """
 
@@ -35,16 +35,16 @@ ORDER BY created_at DESC;
 
 TRANSCRIPT_UPDATE = """
 UPDATE transcripts
-SET title = $2, cleaned_text = $3, language = $4, updated_at = CURRENT_TIMESTAMP
+SET title = $2, description = $3, filename = $4, raw_text = $5, cleaned_text = $6, language = $7, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, filename, raw_text, cleaned_text, language, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 TRANSCRIPT_SOFT_DELETE = """
 UPDATE transcripts
 SET deleted_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, deleted_at;
+RETURNING *;
 """
 
 TRANSCRIPT_HARD_DELETE = """
@@ -59,7 +59,7 @@ WHERE id = $1;
 CHUNK_INSERT = """
 INSERT INTO transcript_chunks (transcript_id, chunk_index, content, token_estimate, metadata)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, transcript_id, chunk_index, content, char_length, token_estimate, metadata, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 CHUNK_INSERT_BULK = """
@@ -67,7 +67,7 @@ INSERT INTO transcript_chunks (transcript_id, chunk_index, content, token_estima
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (transcript_id, chunk_index) DO UPDATE
 SET content = $3, token_estimate = $4, metadata = $5, deleted_at = NULL
-RETURNING id, chunk_index;
+RETURNING *;
 """
 
 CHUNK_SELECT_ALL = """
@@ -100,21 +100,21 @@ CHUNK_UPDATE = """
 UPDATE transcript_chunks
 SET content = $2, token_estimate = $3, metadata = $4, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, transcript_id, chunk_index, content, char_length, token_estimate, metadata, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 CHUNK_UPDATE_METADATA = """
 UPDATE transcript_chunks
 SET metadata = metadata || $2::jsonb
 WHERE transcript_id = $1 AND deleted_at IS NULL
-RETURNING id, metadata;
+RETURNING *;
 """
 
 CHUNK_SOFT_DELETE = """
 UPDATE transcript_chunks
 SET deleted_at = CURRENT_TIMESTAMP
 WHERE transcript_id = $1
-RETURNING id;
+RETURNING *;
 """
 
 # ============================================================================
@@ -124,7 +124,7 @@ RETURNING id;
 SUMMARY_INSERT = """
 INSERT INTO summaries (transcript_id, summary_text)
 VALUES ($1, $2)
-RETURNING id, transcript_id, summary_text, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 SUMMARY_SELECT_ALL = """
@@ -171,7 +171,7 @@ SUMMARY_SOFT_DELETE = """
 UPDATE summaries
 SET deleted_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, deleted_at;
+RETURNING *;
 """
 
 # ============================================================================
@@ -187,7 +187,7 @@ RETURNING id, summary_id, title, details, created_at, updated_at, deleted_at;
 BULLETPOINT_INSERT_BULK = """
 INSERT INTO summary_bulletpoints (summary_id, title, details)
 VALUES ($1, $2, $3)
-RETURNING id, title;
+RETURNING *;
 """
 
 BULLETPOINT_SELECT_ALL = """
@@ -223,14 +223,14 @@ BULLETPOINT_UPDATE = """
 UPDATE summary_bulletpoints
 SET title = $2, details = $3, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, summary_id, title, details, created_at, updated_at, deleted_at;
+RETURNING *;
 """
 
 BULLETPOINT_SOFT_DELETE = """
 UPDATE summary_bulletpoints
 SET deleted_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, deleted_at;
+RETURNING *;
 """
 
 # ============================================================================

@@ -7,6 +7,7 @@ import logging
 from typing import List, Dict, Any, Optional
 from uuid import UUID
 from core.db import get_db_pool
+from models import CreateTranscriptRequest
 from services import queries
 
 logger = logging.getLogger(__name__)
@@ -29,14 +30,18 @@ def _convert_list_uuids_to_str(data: List[Dict[str, Any]]) -> List[Dict[str, Any
 # ============================================================================
 
 
-async def insert_transcript(
-    title: str, filename: str, raw_text: str, language: str = "auto"
-) -> Dict[str, Any] | None:
+async def insert_transcript(request: CreateTranscriptRequest) -> Dict[str, Any] | None:
     """Insert a new transcript and return all fields as strings"""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         result = await conn.fetchrow(
-            queries.TRANSCRIPT_INSERT, title, filename, raw_text, language
+            queries.TRANSCRIPT_INSERT,
+            request.title,
+            request.description,
+            request.filename,
+            request.raw_text,
+            request.cleaned_text,
+            request.language,
         )
         return _convert_uuids_to_str(dict(result)) if result else None
 
