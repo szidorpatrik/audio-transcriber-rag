@@ -5,10 +5,10 @@ import { useApiErrorNotifier } from '@composables/useApiErrorNotifier'
 useApiErrorNotifier()
 </script>
 
-<template>
+<<template>
     <UApp :locale="en">
-        <div class="h-screen w-screen overflow-y-auto fixed bg-neutral-50 dark:bg-neutral-950">
-            <UContainer class="flex flex-col p-8 gap-8">
+        <div class="min-h-screen md:h-screen w-full md:fixed md:overflow-hidden bg-neutral-50 dark:bg-neutral-950 flex flex-col">
+            <UContainer class="flex-1 w-full flex flex-col p-4 sm:p-6 md:p-8 gap-4 sm:gap-6 min-h-0 md:overflow-hidden">
                 <router-view />
             </UContainer>
         </div>
