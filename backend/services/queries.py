@@ -8,9 +8,44 @@ All queries are parameterized for safe execution with asyncpg
 # ============================================================================
 
 TRANSCRIPT_INSERT = """
-INSERT INTO transcripts (title, description, filename, raw_text, cleaned_text, language)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO transcripts (title, description, filename, raw_text, cleaned_text, language, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
+"""
+
+TRANSCRIPT_INSERT_PENDING = """
+INSERT INTO transcripts (title, filename, language, status)
+VALUES ($1, $2, $3, 'PENDING'::transcript_status)
+RETURNING *;
+"""
+
+TRANSCRIPT_UPDATE_STATUS = """
+UPDATE transcripts
+SET status = $2::transcript_status, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING *;
+"""
+
+TRANSCRIPT_UPDATE_COMPLETED = """
+UPDATE transcripts
+SET status = 'COMPLETED'::transcript_status, raw_text = $2, cleaned_text = $3, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING *;
+"""
+
+TRANSCRIPT_UPDATE_FAILED = """
+UPDATE transcripts
+SET status = 'FAILED'::transcript_status, error_message = $2, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING *;
+"""
+
+TRANSCRIPT_SELECT_PENDING = """
+SELECT *
+FROM transcripts
+WHERE status = 'PENDING'::transcript_status AND deleted_at IS NULL
+ORDER BY created_at ASC
+LIMIT $1;
 """
 
 TRANSCRIPT_SELECT_ALL = """
@@ -35,7 +70,7 @@ ORDER BY created_at DESC;
 
 TRANSCRIPT_UPDATE = """
 UPDATE transcripts
-SET title = $2, description = $3, filename = $4, raw_text = $5, cleaned_text = $6, language = $7, updated_at = CURRENT_TIMESTAMP
+SET cleaned_text = $2, language = $3, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
 """

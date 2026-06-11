@@ -45,7 +45,7 @@ onMounted(async () => {
                                class="text-2xl text-primary" />
                     </div>
 
-                    <div class="min-w-0 space-y-2">
+                    <div class="min-w-0 space-y-2 flex-1">
                         <div>
                             <h2 class="text-xl font-semibold truncate">
                                 {{ transcript.title }}
@@ -70,6 +70,10 @@ onMounted(async () => {
                                 </span>
                                 {{ transcript.filename }}
                             </p>
+                        </div>
+
+                        <div class="pt-2">
+                            <TranscriptStatusBadge :status="transcript.status" />
                         </div>
                     </div>
                 </div>

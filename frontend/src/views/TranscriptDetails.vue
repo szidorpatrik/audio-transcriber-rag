@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useDateFormat, useDebounceFn } from '@vueuse/core'
+import { useDateFormat } from '@vueuse/core'
 import { useTranscriptStore } from '@stores/transcriptStore'
 import type { TranscriptResponse } from '@types'
 
@@ -116,7 +116,7 @@ const items = [
 
                 <USeparator class="my-4 sm:my-6" />
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                     <UCard variant="soft" :ui="{ body: 'p-3 sm:p-4' }">
                         <div class="space-y-0.5">
                             <p class="text-xs text-neutral-500 font-medium uppercase tracking-wider">Filename</p>
@@ -142,6 +142,13 @@ const items = [
                         <div class="space-y-0.5">
                             <p class="text-xs text-neutral-500 font-medium uppercase tracking-wider">Lines</p>
                             <p class="text-sm font-semibold text-neutral-800 dark:text-neutral-200">{{ transcriptLines.length }}</p>
+                        </div>
+                    </UCard>
+
+                    <UCard variant="soft" :ui="{ body: 'p-3 sm:p-4' }">
+                        <div class="space-y-0.5">
+                            <p class="text-xs text-neutral-500 font-medium uppercase tracking-wider">Status</p>
+                            <TranscriptStatusBadge :status="transcript.status" :error-message="transcript.error_message" />
                         </div>
                     </UCard>
                 </div>

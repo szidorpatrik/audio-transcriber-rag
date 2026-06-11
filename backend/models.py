@@ -1,6 +1,14 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
+from enum import Enum
+
+
+class TranscriptStatus(str, Enum):
+    PENDING = "PENDING"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 # ============================================================================
 # LLM SERVICE - REQUEST MODELS
@@ -76,6 +84,7 @@ class CreateTranscriptRequest(BaseModel):
     cleaned_text: Optional[str] = Field(
         None, description="Cleaned/processed transcript text"
     )
+    status: TranscriptStatus = Field(default=TranscriptStatus.PENDING, description="Processing status")
 
 
 class UpdateTranscriptRequest(BaseModel):
@@ -136,6 +145,8 @@ class TranscriptResponse(BaseModel):
     raw_text: Optional[str] = Field(None, description="Raw transcribed text")
     cleaned_text: Optional[str] = Field(None, description="Cleaned transcribed text")
     language: str = Field(..., description="Language code")
+    status: TranscriptStatus = Field(..., description="Current processing status")
+    error_message: Optional[str] = Field(None, description="Error message if failed")
     created_at: datetime
     updated_at: datetime
     chunks: Optional[List[TranscriptChunkResponse]] = Field(
@@ -187,6 +198,7 @@ class TranscriptListItemResponse(BaseModel):
     description: Optional[str] = Field(None, description="Description")
     filename: str = Field(..., description="Original filename")
     language: str = Field(..., description="Language code")
+    status: TranscriptStatus = Field(..., description="Current processing status")
     created_at: datetime
     updated_at: datetime
 
@@ -218,6 +230,13 @@ class DeleteResponse(BaseModel):
 
 class SuccessResponse(BaseModel):
     message: str = Field(..., description="Success message")
+
+
+class AcceptedResponse(BaseModel):
+    id: str = Field(..., description="Transcript ID")
+    status: TranscriptStatus = Field(..., description="Current processing status")
+    message: str = Field(..., description="Status message")
+
 
 
 # ============================================================================

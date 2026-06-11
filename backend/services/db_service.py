@@ -34,6 +34,7 @@ async def insert_transcript(request: CreateTranscriptRequest) -> Dict[str, Any] 
     """Insert a new transcript and return all fields as strings"""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
+        status = getattr(request, 'status', 'PENDING')
         result = await conn.fetchrow(
             queries.TRANSCRIPT_INSERT,
             request.title,
@@ -42,6 +43,7 @@ async def insert_transcript(request: CreateTranscriptRequest) -> Dict[str, Any] 
             request.raw_text,
             request.cleaned_text,
             request.language,
+            status,
         )
         return _convert_uuids_to_str(dict(result)) if result else None
 
@@ -98,6 +100,62 @@ async def hard_delete_transcript(transcript_id: str) -> bool:
     async with pool.acquire() as conn:
         await conn.execute(queries.TRANSCRIPT_HARD_DELETE, transcript_id)
         return True
+
+
+async def insert_transcript_pending(
+    title: str, filename: str, language: str = "auto"
+) -> Dict[str, Any] | None:
+    """Create a new transcript with PENDING status"""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        result = await conn.fetchrow(
+            queries.TRANSCRIPT_INSERT_PENDING, title, filename, language
+        )
+        return _convert_uuids_to_str(dict(result)) if result else None
+
+
+async def update_transcript_status(
+    transcript_id: str, status: str
+) -> Optional[Dict[str, Any]]:
+    """Update transcript status"""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        result = await conn.fetchrow(
+            queries.TRANSCRIPT_UPDATE_STATUS, transcript_id, status
+        )
+        return _convert_uuids_to_str(dict(result)) if result else None
+
+
+async def update_transcript_completed(
+    transcript_id: str, raw_text: str, cleaned_text: str
+) -> Optional[Dict[str, Any]]:
+    """Mark transcript as completed with transcription results"""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        result = await conn.fetchrow(
+            queries.TRANSCRIPT_UPDATE_COMPLETED, transcript_id, raw_text, cleaned_text
+        )
+        return _convert_uuids_to_str(dict(result)) if result else None
+
+
+async def update_transcript_failed(
+    transcript_id: str, error_message: str
+) -> Optional[Dict[str, Any]]:
+    """Mark transcript as failed with error message"""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        result = await conn.fetchrow(
+            queries.TRANSCRIPT_UPDATE_FAILED, transcript_id, error_message
+        )
+        return _convert_uuids_to_str(dict(result)) if result else None
+
+
+async def select_pending_transcripts(limit: int = 10) -> List[Dict[str, Any]]:
+    """Get pending transcripts for processing"""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        results = await conn.fetch(queries.TRANSCRIPT_SELECT_PENDING, limit)
+        return _convert_list_uuids_to_str([dict(row) for row in results])
 
 
 # ============================================================================

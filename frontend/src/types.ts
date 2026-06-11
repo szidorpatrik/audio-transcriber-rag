@@ -1,8 +1,16 @@
 import type { UUID } from "crypto";
 
+export type TranscriptStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED"
+
 export interface TranscriptionResponse {
     transcript_raw: string;
     transcript_cleaned: string;
+}
+
+export interface AcceptedResponse {
+    id: UUID;
+    status: TranscriptStatus;
+    message: string;
 }
 
 export interface CreateTranscriptRequest {
@@ -55,6 +63,8 @@ export interface TranscriptResponse {
     raw_text: string;
     cleaned_text: string;
     language: string;
+    status: TranscriptStatus;
+    error_message: string | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -67,14 +77,10 @@ export interface TranscriptListItemResponse {
     title: string;
     description: string | null;
     filename: string;
-    raw_text: string | null;
-    cleaned_text: string | null;
     language: string;
+    status: TranscriptStatus;
     created_at: string;
     updated_at: string;
-    deleted_at: string | null;
-    chunks: string[] | null;
-    summary: string | null;
 }
 
 export interface Bulletpoint {

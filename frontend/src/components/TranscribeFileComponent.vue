@@ -1,8 +1,12 @@
 <script lang="ts" setup>
 import type { SelectMenuItem } from '@nuxt/ui'
 import { transcriptService } from '@services/transcriptService'
-import { ref } from 'vue'
-import type { CreateTranscriptRequest, TranscriptListItemResponse } from '@types'
+import { ref, computed } from 'vue'
+import type { CreateTranscriptRequest } from '@types'
+import { useTranscriptStore } from '@stores/transcriptStore'
+import { useRouter } from 'vue-router'
+
+const transcriptStore = useTranscriptStore()
 
 const rawText = defineModel<string>("rawText")
 const cleanedText = defineModel<string>("cleanedText")
@@ -20,7 +24,13 @@ const items = ref([
 
 const language = ref(items.value[0])
 const error = ref('')
+const pendingTranscriptId = ref<string | null>(null)
+const isPolling = ref(false)
+const pollMessage = ref('')
 
+const isLoading = computed(() => isPolling.value || pendingTranscriptId.value !== null)
+const toast = useToast();
+const router = useRouter();
 
 async function handleUpload() {
     if (!file.value) return
@@ -29,25 +39,20 @@ async function handleUpload() {
         return
     }
 
+    error.value = ''
     const result = await transcriptService.getFileTranscription(file.value, language.value?.value || 'auto')
 
     if (!result.data) {
-        error.value = 'Failed to transcribe the file'
+        error.value = result.error?.message || 'Failed to transcribe the file'
         return
     }
-
-    filename.value = file.value.name
-    rawText.value = result.data?.transcript_raw || ''
-    cleanedText.value = result.data?.transcript_cleaned || ''
-
-    createTranscriptRequest.value = {
-        title: '',
-        description: null,
-        filename: file.value.name,
-        language: language.value?.value || 'auto',
-        raw_text: result.data.transcript_raw,
-        cleaned_text: result.data.transcript_cleaned
-    }
+    transcriptStore.pollTranscript(result.data.id)
+    toast.add({
+        title: 'Transcription Started',
+        description: 'This may take a few moments.',
+        color: 'info'
+    });
+    router.push('/transcripts')
 }
 
 function onFileChange(event: Event) {
@@ -80,16 +85,16 @@ function onFileChange(event: Event) {
         </template>
 
         <div class="space-y-4">
-            <USelectMenu class="w-full" v-model="language" :items="items" placeholder="Select a language" />
+            <USelectMenu class="w-full" v-model="language" :items="items" placeholder="Select a language" :disabled="isLoading" />
 
-            <!-- <UFileUpload v-model="file" :accept="'audio/*,video/*'" @change="(e) => onFileChange(e)" label="Drop your audio/video files here" class="w-full h-full" /> -->
-            <UInput class="min-w-full" type="file" accept="audio/*,video/*" @change="onFileChange" />
+            <UInput class="min-w-full" type="file" accept="audio/*,video/*" @change="onFileChange" :disabled="isLoading" />
 
-            <UButton block loading-auto :disabled="!file" @click="handleUpload">
-                Transcribe
+            <UButton block loading-auto :disabled="!file || isLoading" @click="handleUpload" :loading="isLoading">
+                {{ isLoading ? pollMessage : 'Transcribe' }}
             </UButton>
 
             <UAlert v-if="error" color="error" variant="soft" :title="error" />
+            <UAlert v-if="pollMessage && !error" color="info" variant="soft" :title="pollMessage" />
         </div>
     </UCard>
 </template>

@@ -3,7 +3,7 @@ import TranscribeFileComponent from '@components/TranscribeFileComponent.vue';
 import TranscriptionSummaryComponent from '@components/TranscriptionSummaryComponent.vue';
 import { ref } from 'vue';
 import { useTranscriptStore } from '@stores/transcriptStore';
-import type { CreateTranscriptRequest, SummarizeResponse, TranscriptListItemResponse } from '@types';
+import type { CreateTranscriptRequest, SummarizeResponse } from '@types';
 import { useRouter } from 'vue-router';
 
 const transcriptStore = useTranscriptStore();
