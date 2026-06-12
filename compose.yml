@@ -57,39 +57,15 @@ services:
       - rag-network
 
   backend:
-    build: ./backend
+    image: backend
+    build:
+      context: ./backend
+      dockerfile: backend/Dockerfile
     container_name: backend
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-      whisper:
-        condition: service_started
-      llm:
-        condition: service_started
-    environment:
-      - ENVIRONMENT=production
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
-      - WHISPER_URL=${WHISPER_URL}
-      - LLM_URL=${LLM_URL}
-    volumes:
-      - ./backend/debug_audio:/app/debug_audio
     ports:
-      - "${BACKEND_PORT}:8000"
-    networks:
-      - rag-network
-
-  frontend:
-    build: ./frontend
-    container_name: frontend
-    restart: unless-stopped
-    environment:
-      - FRONTEND_PORT=${FRONTEND_PORT:-8080}
-    ports:
-      - "${FRONTEND_PORT}:${FRONTEND_PORT}"
+      - "${BACKEND_PORT}:8081"
+      - "${FRONTEND_PORT}:8080"
     networks:
       - rag-network
 

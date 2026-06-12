@@ -5,9 +5,9 @@ send-audio-text
 node_modules
 dist
 build
-
-backend/uploads/*
-!backend/uploads/.gitkeep
+backend-old
+frontend-old
+compose-old.yml
 
 postgres/*
 !postgres/.gitkeep
@@ -18,5 +18,3 @@ models/llm/*
 models/whisper/*
 !models/whisper/.gitkeep
 
-backend/debug_audio/*
-!backend/debug_audio/.gitkeep

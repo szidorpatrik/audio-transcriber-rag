@@ -1,8 +1,0 @@
-uvicorn
-fastapi
-requests
-python-multipart
-httpx
-psycopg2-binary
-asyncpg
-pydantic-settings
