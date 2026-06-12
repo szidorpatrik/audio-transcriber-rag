@@ -1,17 +1,11 @@
 <script lang="ts" setup>
 import type { SelectMenuItem } from '@nuxt/ui'
 import { transcriptService } from '@services/transcriptService'
-import { ref, computed } from 'vue'
-import type { CreateTranscriptRequest } from '@types'
+import { ref } from 'vue'
 import { useTranscriptStore } from '@stores/transcriptStore'
 import { useRouter } from 'vue-router'
 
 const transcriptStore = useTranscriptStore()
-
-const rawText = defineModel<string>("rawText")
-const cleanedText = defineModel<string>("cleanedText")
-const filename = defineModel<string>("filename")
-const createTranscriptRequest = defineModel<CreateTranscriptRequest>("createTranscriptRequest")
 
 const file = ref<File | null>(null)
 const items = ref([
@@ -24,11 +18,8 @@ const items = ref([
 
 const language = ref(items.value[0])
 const error = ref('')
-const pendingTranscriptId = ref<string | null>(null)
-const isPolling = ref(false)
-const pollMessage = ref('')
+const isLoading = ref(false)
 
-const isLoading = computed(() => isPolling.value || pendingTranscriptId.value !== null)
 const toast = useToast();
 const router = useRouter();
 
@@ -41,17 +32,21 @@ async function handleUpload() {
 
     error.value = ''
     const result = await transcriptService.getFileTranscription(file.value, language.value?.value || 'auto')
-
+    isLoading.value = true
+    
     if (!result.data) {
         error.value = result.error?.message || 'Failed to transcribe the file'
         return
     }
+    
     transcriptStore.pollTranscript(result.data.id)
     toast.add({
         title: 'Transcription Started',
         description: 'This may take a few moments.',
         color: 'info'
     });
+
+    isLoading.value = false
     router.push('/transcripts')
 }
 
@@ -89,12 +84,11 @@ function onFileChange(event: Event) {
 
             <UInput class="min-w-full" type="file" accept="audio/*,video/*" @change="onFileChange" :disabled="isLoading" />
 
-            <UButton block loading-auto :disabled="!file || isLoading" @click="handleUpload" :loading="isLoading">
-                {{ isLoading ? pollMessage : 'Transcribe' }}
+            <UButton block loading-auto :disabled="!file || isLoading" @click="handleUpload">
+                Transcribe
             </UButton>
 
             <UAlert v-if="error" color="error" variant="soft" :title="error" />
-            <UAlert v-if="pollMessage && !error" color="info" variant="soft" :title="pollMessage" />
         </div>
     </UCard>
 </template>
