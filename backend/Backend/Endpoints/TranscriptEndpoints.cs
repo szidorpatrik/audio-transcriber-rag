@@ -1,4 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Models;
+using Models.DTOs;
+using Backend.Data;
+using Backend.Mappers;
 
 namespace Backend.Endpoints;
 
@@ -7,37 +11,51 @@ public static class TranscriptEndpoints
     public static IEndpointRouteBuilder MapTranscriptEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/transcripts").WithTags("Transcripts");
+
         group.MapGet("/", GetTranscripts);
-        group.MapGet("/{id:int}", GetTranscriptById);
+        group.MapGet("/{id:guid}", GetTranscriptById);
+        group.MapPost("/", CreateTranscript);
 
         return app;
     }
 
-    public static IResult GetTranscripts()
+    // GET all transcripts
+    public static async Task<IResult> GetTranscripts(AppDbContext db)
     {
-        var transcripts = new List<Transcript>()
-        {
-            new Transcript() { Id = 1 },
-            new Transcript() { Id = 2 },
-            new Transcript() { Id = 3 },
-        };
-        return Results.Ok(transcripts);
+        var transcripts = await db.Transcripts.AsNoTracking().ToListAsync();
+        var response = transcripts.Select(t => t.ToResponse());
+        return Results.Ok(response);
     }
 
-    public static IResult GetTranscriptById(int id)
+    // GET a single transcript by ID, including its bullet points
+    public static async Task<IResult> GetTranscriptById(Guid id, AppDbContext db)
     {
-        var transcripts = new List<Transcript>()
-        {
-            new Transcript() { Id = 1 },
-            new Transcript() { Id = 2 },
-            new Transcript() { Id = 3 },
-        };
+        var transcript = await db.Transcripts
+            .AsNoTracking()
+            .Include(t => t.BulletPoints)
+            .FirstOrDefaultAsync(x => x.Id == id);
 
-        if (transcripts.Find(x => x.Id == id) is { } transcript)
+        return transcript is null
+            ? Results.NotFound()
+            : Results.Ok(transcript.ToResponse());
+    }
+
+    public static async Task<IResult> CreateTranscript(TranscriptCreateRequest request, AppDbContext db)
+    {
+        try
         {
-            return Results.Ok(transcript);
+            var newTranscript = request.ToEntity();
+
+            db.Transcripts.Add(newTranscript);
+            await db.SaveChangesAsync();
+
+            var response = newTranscript.ToResponse();
+
+            return Results.Created($"/api/transcripts/{response.Id}", response);
         }
-
-        return Results.NotFound();
+        catch (Exception ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript");
+        }
     }
 }

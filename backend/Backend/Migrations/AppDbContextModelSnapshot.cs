@@ -24,11 +24,9 @@ namespace Backend.Migrations
 
             modelBuilder.Entity("Models.BulletPoint", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -38,8 +36,8 @@ namespace Backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("TranscriptId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("TranscriptId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -50,11 +48,10 @@ namespace Backend.Migrations
 
             modelBuilder.Entity("Models.Transcript", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
 
                     b.Property<string>("Content")
                         .IsRequired()
