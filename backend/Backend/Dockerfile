@@ -8,20 +8,20 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-# Corrected paths relative to the solution root context
-COPY ["backend/backend.csproj", "backend/"]
-COPY ["backend.Client/backend.Client.csproj", "backend.Client/"]
-RUN dotnet restore "backend/backend.csproj"
+COPY ["Backend/Backend.csproj", "Backend/"]
+COPY ["Backend.Client/Backend.Client.csproj", "Backend.Client/"]
+COPY ["Models/Models.csproj", "Models/"]
+RUN dotnet restore "Backend/Backend.csproj"
 
 COPY . .
-WORKDIR "/src/backend"
-RUN dotnet build "backend.csproj" -c $BUILD_CONFIGURATION -o /app/build
+WORKDIR "/src/Backend"
+RUN dotnet build "Backend.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "backend.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "Backend.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "backend.dll"]
+ENTRYPOINT ["dotnet", "Backend.dll"]
