@@ -1,6 +1,6 @@
 using Backend.Models;
 
-namespace Models.DTOs;
+namespace Backend.DTOs;
 
 public sealed class TranscriptResponse
 {
@@ -12,7 +12,7 @@ public sealed class TranscriptResponse
     public string Content { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
     public TranscriptStatus Status { get; set; }
-    public List<BulletPointResponse> BulletPoints { get; set; } = new();
+    public List<BulletPointResponse> BulletPoints { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

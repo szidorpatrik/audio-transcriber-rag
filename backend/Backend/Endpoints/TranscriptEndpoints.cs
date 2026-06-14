@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Models;
-using Models.DTOs;
 using Backend.Data;
 using Backend.DTOs;
 using Backend.Mappers;

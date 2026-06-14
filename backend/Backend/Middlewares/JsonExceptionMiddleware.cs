@@ -2,20 +2,13 @@ using System.Text.Json;
 
 namespace Backend.Middlewares;
 
-public class JsonExceptionMiddleware
+public class JsonExceptionMiddleware(RequestDelegate next)
 {
-    private readonly RequestDelegate _next;
-
-    public JsonExceptionMiddleware(RequestDelegate next)
-    {
-        _next = next;
-    }
-
     public async Task InvokeAsync(HttpContext context)
     {
         try
         {
-            await _next(context);
+            await next(context);
         }
         catch (BadHttpRequestException ex) when (ex.InnerException is JsonException jsonException)
         {
@@ -33,7 +26,7 @@ public class JsonExceptionMiddleware
                 status = StatusCodes.Status400BadRequest,
                 errors = new Dictionary<string, string[]>
                 {
-                    { propertyName, new[] { "Invalid type." } }
+                    { propertyName, ["Invalid type."] }
                 }
             };
 

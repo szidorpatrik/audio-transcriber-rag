@@ -1,7 +1,6 @@
 using Backend.DTOs;
 using Backend.Models;
 using Models;
-using Models.DTOs;
 
 namespace Backend.Mappers;
 
@@ -15,7 +14,7 @@ public static class TranscriptMappers
             Language = req.Language,
             Status = TranscriptStatus.Pending,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
     }
     

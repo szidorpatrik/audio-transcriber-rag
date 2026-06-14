@@ -1,5 +1,4 @@
 using Backend.Models;
-using Models;
 
 namespace Backend.DTOs;
 

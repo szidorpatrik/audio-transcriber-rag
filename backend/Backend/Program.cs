@@ -1,10 +1,10 @@
 using MudBlazor.Services;
-using Backend.Client.Pages;
 using Backend.Components;
 using Backend.Data;
 using Backend.Endpoints;
 using Microsoft.EntityFrameworkCore;
 using FluentValidation;
+using Microsoft.OpenApi;
 
 DotNetEnv.Env.Load();
 
@@ -33,7 +33,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.Transcri
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(x =>
 {
-    x.SwaggerDoc("v1", new()
+    x.SwaggerDoc("v1", new OpenApiInfo
     {
         Version = "v1",
         Title = "RAG API",

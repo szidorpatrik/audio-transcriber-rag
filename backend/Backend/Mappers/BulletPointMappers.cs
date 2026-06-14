@@ -1,6 +1,5 @@
+using Backend.DTOs;
 using Backend.Models;
-using Models;
-using Models.DTOs;
 
 namespace Backend.Mappers;
 
