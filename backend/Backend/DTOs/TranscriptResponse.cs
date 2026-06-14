@@ -1,3 +1,5 @@
+using Backend.Models;
+
 namespace Models.DTOs;
 
 public sealed class TranscriptResponse

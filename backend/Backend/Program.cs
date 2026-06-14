@@ -4,10 +4,13 @@ using Backend.Components;
 using Backend.Data;
 using Backend.Endpoints;
 using Microsoft.EntityFrameworkCore;
+using FluentValidation;
 
 DotNetEnv.Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Environment Variables
 builder.Configuration.AddEnvironmentVariables();
 
 // Add MudBlazor services
@@ -23,6 +26,10 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
 
+// Validators
+builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.TranscriptCreateRequestValidator>();
+
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(x =>
 {
@@ -74,6 +81,9 @@ else
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
+
+// Middlewares
+app.UseMiddleware<Backend.Middlewares.JsonExceptionMiddleware>();
 
 // Map Endpoints
 app.MapTranscriptEndpoints();

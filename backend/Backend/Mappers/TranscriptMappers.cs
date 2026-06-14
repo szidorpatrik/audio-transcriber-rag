@@ -1,3 +1,5 @@
+using Backend.DTOs;
+using Backend.Models;
 using Models;
 using Models.DTOs;
 
@@ -7,11 +9,9 @@ public static class TranscriptMappers
 {
     public static Transcript ToEntity(this TranscriptCreateRequest req)
     {
-        var title = req.Title == string.Empty ? req.FileName : req.Title;
         return new Transcript
         {
-            Title = title,
-            FileName = req.FileName,
+            Title = req.Title,
             Language = req.Language,
             Status = TranscriptStatus.Pending,
             CreatedAt = DateTime.UtcNow,

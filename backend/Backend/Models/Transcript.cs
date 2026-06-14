@@ -1,3 +1,5 @@
+using Backend.Models;
+
 namespace Models;
 
 public sealed class Transcript

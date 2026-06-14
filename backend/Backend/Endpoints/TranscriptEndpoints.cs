@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Models;
 using Models.DTOs;
 using Backend.Data;
+using Backend.DTOs;
 using Backend.Mappers;
+using Backend.Filters;
 
 namespace Backend.Endpoints;
 
@@ -14,7 +16,9 @@ public static class TranscriptEndpoints
 
         group.MapGet("/", GetTranscripts);
         group.MapGet("/{id:guid}", GetTranscriptById);
-        group.MapPost("/", CreateTranscript);
+        
+        group.MapPost("/", CreateTranscript)
+            .AddEndpointFilter<ValidationFilter<TranscriptCreateRequest>>();
 
         return app;
     }
