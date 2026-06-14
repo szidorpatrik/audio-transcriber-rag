@@ -1,0 +1,18 @@
+﻿<MudNavMenu>
+    <MudNavLink OnClick="() => OnDrawerToggle.InvokeAsync()" 
+                Icon="@(DrawerOpen ? Icons.Material.Filled.Close : Icons.Material.Filled.Menu)" />
+
+    <MudNavLink Href="transcripts" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.LibraryBooks">
+        Transcripts
+    </MudNavLink>
+    <MudNavLink Href="transcripts/new" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.UploadFile"
+                Class="overflow-hidden" Style="white-space: nowrap;text-overflow: ellipsis;">
+        New Transcript
+    </MudNavLink>
+</MudNavMenu>
+
+
+@code {
+    [Parameter] public EventCallback OnDrawerToggle { get; set; }
+    [Parameter] public bool DrawerOpen { get; set; }
+}
