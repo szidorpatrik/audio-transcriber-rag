@@ -1,4 +1,5 @@
 using Backend.DTOs;
+using Backend.Models;
 using FluentValidation;
 using Microsoft.AspNetCore.StaticFiles;
 
@@ -11,7 +12,8 @@ public sealed class TranscriptCreateRequestValidator : AbstractValidator<Transcr
     public TranscriptCreateRequestValidator()
     {
         RuleFor(x => x.Title)
-            .MaximumLength(200).WithMessage("Title cannot exceed 200 characters.");
+            .MaximumLength(Transcript.MaxTitleLength)
+            .WithMessage($"Title cannot exceed {Transcript.MaxTitleLength} characters.");
 
         RuleFor(x => x.Language)
             .IsInEnum().WithMessage("The selected language is not supported.");
@@ -24,14 +26,12 @@ public sealed class TranscriptCreateRequestValidator : AbstractValidator<Transcr
     
     private static bool IsAudioOrVideo(IFormFile file)
     {
-        // 1. Check the client-submitted content type header (e.g., "audio/mpeg", "video/mp4")
         if (file.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
             file.ContentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        // 2. Fallback: generic type header like "application/octet-stream"
         if (ContentTypeProvider.TryGetContentType(file.FileName, out var mappedMimeType))
         {
             return mappedMimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||

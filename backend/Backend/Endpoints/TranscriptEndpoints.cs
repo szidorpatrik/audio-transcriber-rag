@@ -10,7 +10,8 @@ public static class TranscriptEndpoints
 {
     public static IEndpointRouteBuilder MapTranscriptEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/transcripts").WithTags("Transcripts");
+        var group = app.MapGroup("/api/transcripts")
+            .WithTags("Transcripts");
 
         group.MapGet("/", GetTranscripts);
         group.MapGet("/{id:guid}", GetTranscriptById);

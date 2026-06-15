@@ -28,6 +28,7 @@ builder.Services.AddRazorComponents()
 
 // Validators
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.TranscriptCreateRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.BulletPointCreateRequestValidator>();
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -87,7 +88,7 @@ app.UseMiddleware<Backend.Middlewares.JsonExceptionMiddleware>();
 
 // Map Endpoints
 app.MapTranscriptEndpoints();
-
+app.MapBulletPointEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
