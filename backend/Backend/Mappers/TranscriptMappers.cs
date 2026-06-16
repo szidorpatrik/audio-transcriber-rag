@@ -5,11 +5,12 @@ namespace Backend.Mappers;
 
 public static class TranscriptMappers
 {
-    public static Transcript ToEntity(this TranscriptCreateRequest req)
+    public static Transcript ToEntity(this TranscriptCreateRequest req, string secureFileName)
     {
         return new Transcript
         {
-            Title = req.Title,
+            Title = string.IsNullOrWhiteSpace(req.Title) ? req.File.FileName : req.Title,
+            FileName = secureFileName,
             Language = req.Language,
             Status = TranscriptStatus.Pending,
             CreatedAt = DateTime.UtcNow,
