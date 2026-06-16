@@ -1,8 +1,11 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+USER root
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && \
+    chown -R $APP_UID:$APP_UID /home/app/.aspnet
+
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
-EXPOSE 8081
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -10,7 +13,6 @@ WORKDIR /src
 
 COPY ["Backend/Backend.csproj", "Backend/"]
 COPY ["Backend.Client/Backend.Client.csproj", "Backend.Client/"]
-COPY ["Models/Models.csproj", "Models/"]
 RUN dotnet restore "Backend/Backend.csproj"
 
 COPY . .

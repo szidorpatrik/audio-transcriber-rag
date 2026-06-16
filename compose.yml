@@ -68,9 +68,10 @@ services:
         condition: service_healthy
     environment:
       - ConnectionStrings__DefaultConnection=${POSTGRES_CONNECTION_STRING}
+    volumes:
+      - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
     ports:
-      - "${BACKEND_PORT}:8081"
-      - "${FRONTEND_PORT}:8080"
+      - "${BACKEND_PORT}:8080"
     networks:
       - rag-network
 
@@ -82,3 +83,8 @@ volumes:
   postgres_data:
     driver: local
     name: rag_postgres_data
+  
+  dataprotection_keys:
+    driver: local
+    name: rag_dataprotection_keys
+
