@@ -3,6 +3,7 @@ using Backend.Data;
 using Backend.DTOs;
 using Backend.Mappers;
 using Backend.Filters;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Endpoints;
 
@@ -17,7 +18,8 @@ public static class TranscriptEndpoints
         group.MapGet("/{id:guid}", GetTranscriptById);
 
         group.MapPost("/", CreateTranscript)
-            .AddEndpointFilter<ValidationFilter<TranscriptCreateRequest>>();
+            .AddEndpointFilter<ValidationFilter<TranscriptCreateRequest>>()
+            .DisableAntiforgery();
 
         group.MapPut("/{id:guid}", UpdateTranscript)
             .AddEndpointFilter<ValidationFilter<TranscriptUpdateRequest>>();
@@ -30,7 +32,11 @@ public static class TranscriptEndpoints
     // GET all transcripts
     public static async Task<IResult> GetTranscripts(AppDbContext db)
     {
-        var transcripts = await db.Transcripts.AsNoTracking().ToListAsync();
+        var transcripts = await db.Transcripts
+            .AsNoTracking()
+            .Where(x => x.DeletedAt == null)
+            .ToListAsync();
+
         var response = transcripts.Select(t => t.ToItemResponse());
         return Results.Ok(response);
     }
@@ -41,18 +47,37 @@ public static class TranscriptEndpoints
         var transcript = await db.Transcripts
             .AsNoTracking()
             .Include(t => t.BulletPoints)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
 
         return transcript is null
-            ? Results.NotFound()
+            ? Results.NotFound(new { Message = "Transcript not found." })
             : Results.Ok(transcript.ToResponse());
     }
 
-    public static async Task<IResult> CreateTranscript(TranscriptCreateRequest request, AppDbContext db)
+    public static async Task<IResult> CreateTranscript([FromForm] TranscriptCreateRequest request, AppDbContext db)
     {
         try
         {
-            var newTranscript = request.ToEntity();
+            // 1. Establish a physical target uploads folder inside the container
+            var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
+            if (!Directory.Exists(uploadDir))
+            {
+                Directory.CreateDirectory(uploadDir);
+            }
+
+            // 2. Build a unique secure storage name string to prevent file collision issues
+            var uniqueId = Guid.NewGuid().ToString();
+            var extension = Path.GetExtension(request.File.FileName);
+            var secureFileName = $"{uniqueId}{extension}";
+            var destinationPath = Path.Combine(uploadDir, secureFileName);
+
+            // 3. Open a stream and write the binary form payload data to your volume storage
+            await using (var stream = new FileStream(destinationPath, FileMode.Create))
+            {
+                await request.File.CopyToAsync(stream);
+            }
+
+            var newTranscript = request.ToEntity(secureFileName);
 
             db.Transcripts.Add(newTranscript);
             await db.SaveChangesAsync();
@@ -63,7 +88,7 @@ public static class TranscriptEndpoints
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript.");
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript");
         }
     }
 
@@ -73,7 +98,7 @@ public static class TranscriptEndpoints
         {
             var transcript = await db.Transcripts.FindAsync(id);
 
-            if (transcript is null)
+            if (transcript?.DeletedAt is null)
             {
                 return Results.NotFound(new { Message = "Transcript not found." });
             }
@@ -87,7 +112,6 @@ public static class TranscriptEndpoints
             transcript.UpdatedAt = DateTime.UtcNow;
 
             await db.SaveChangesAsync();
-
             return Results.Ok(transcript.ToResponse());
         }
         catch (Exception ex)
@@ -101,7 +125,7 @@ public static class TranscriptEndpoints
         try
         {
             var transcript = await db.Transcripts.FindAsync(id);
-            if (transcript is null)
+            if (transcript?.DeletedAt is null)
             {
                 return Results.NotFound(new { Message = "Transcript not found." });
             }

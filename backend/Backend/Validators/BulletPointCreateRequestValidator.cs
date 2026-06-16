@@ -1,7 +1,6 @@
 using Backend.DTOs;
 using Backend.Models;
 using FluentValidation;
-using Microsoft.AspNetCore.StaticFiles;
 
 namespace Backend.Validators;
 
