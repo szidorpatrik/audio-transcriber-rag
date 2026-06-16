@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Backend.Data;
 using Backend.DTOs;
-using Backend.Mappers;
 using Backend.Filters;
+using Backend.Mappers;
+using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Endpoints;
 
@@ -13,16 +13,30 @@ public static class BulletPointEndpoints
         var group = app.MapGroup("/api/bulletpoints")
             .WithTags("Bullet Points");
 
-        group.MapGet("/", GetBulletPoints);
-        group.MapGet("/{id:guid}", GetBulletPointById);
+        group.MapGet("/", GetBulletPoints)
+            .Produces<IEnumerable<BulletPointResponse>>();
+
+        group.MapGet("/{id:guid}", GetBulletPointById)
+            .Produces<BulletPointResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", CreateBulletPoint)
-            .AddEndpointFilter<ValidationFilter<BulletPointCreateRequest>>();
+            .AddEndpointFilter<ValidationFilter<BulletPointCreateRequest>>()
+            .Produces<BulletPointResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapPut("/{id:guid}", UpdateBulletPoint)
-            .AddEndpointFilter<ValidationFilter<BulletPointUpdateRequest>>();
+            .AddEndpointFilter<ValidationFilter<BulletPointUpdateRequest>>()
+            .Produces<BulletPointResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
-        group.MapDelete("/{id:guid}", DeleteBulletPoint);
+        group.MapDelete("/{id:guid}", DeleteBulletPoint)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;
     }
@@ -34,7 +48,7 @@ public static class BulletPointEndpoints
             .AsNoTracking()
             .Where(x => x.DeletedAt == null)
             .ToListAsync();
-        
+
         var response = bulletPoints.Select(t => t.ToResponse());
         return Results.Ok(response);
     }
@@ -83,7 +97,7 @@ public static class BulletPointEndpoints
             bulletPoint.Title = request.Title;
             bulletPoint.Content = request.Content;
             bulletPoint.UpdatedAt = DateTime.UtcNow;
-            
+
             await db.SaveChangesAsync();
             return Results.Ok(bulletPoint.ToResponse());
         }
@@ -98,7 +112,7 @@ public static class BulletPointEndpoints
         try
         {
             var bulletPoint = await db.BulletPoints.FindAsync(id);
-            if (bulletPoint?.DeletedAt is null)
+            if (bulletPoint is null || bulletPoint.DeletedAt is not null)
             {
                 return Results.NotFound(new { Message = "Bullet point not found." });
             }

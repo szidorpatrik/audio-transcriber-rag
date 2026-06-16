@@ -5,5 +5,5 @@ public enum TranscriptStatus
     Pending,
     Processing,
     Completed,
-    Failed,
+    Failed
 }

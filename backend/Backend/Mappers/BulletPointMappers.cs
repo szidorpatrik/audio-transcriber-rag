@@ -14,7 +14,7 @@ public static class BulletPointMappers
             Content = request.Content,
             Position = request.Position,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
     }
 
@@ -28,7 +28,7 @@ public static class BulletPointMappers
             Content = bulletPoint.Content,
             Position = bulletPoint.Position,
             CreatedAt = bulletPoint.CreatedAt,
-            UpdatedAt = bulletPoint.UpdatedAt,
+            UpdatedAt = bulletPoint.UpdatedAt
         };
     }
 }

@@ -1,9 +1,9 @@
-using Microsoft.EntityFrameworkCore;
 using Backend.Data;
 using Backend.DTOs;
-using Backend.Mappers;
 using Backend.Filters;
+using Backend.Mappers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Endpoints;
 
@@ -14,17 +14,31 @@ public static class TranscriptEndpoints
         var group = app.MapGroup("/api/transcripts")
             .WithTags("Transcripts");
 
-        group.MapGet("/", GetTranscripts);
-        group.MapGet("/{id:guid}", GetTranscriptById);
+        group.MapGet("/", GetTranscripts)
+            .Produces<IEnumerable<TranscriptItemResponse>>();
+
+        group.MapGet("/{id:guid}", GetTranscriptById)
+            .Produces<TranscriptResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", CreateTranscript)
             .AddEndpointFilter<ValidationFilter<TranscriptCreateRequest>>()
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .Produces<TranscriptResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapPut("/{id:guid}", UpdateTranscript)
-            .AddEndpointFilter<ValidationFilter<TranscriptUpdateRequest>>();
+            .AddEndpointFilter<ValidationFilter<TranscriptUpdateRequest>>()
+            .Produces<TranscriptResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
-        group.MapDelete("/{id:guid}", DeleteTranscript);
+        group.MapDelete("/{id:guid}", DeleteTranscript)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;
     }
@@ -125,7 +139,7 @@ public static class TranscriptEndpoints
         try
         {
             var transcript = await db.Transcripts.FindAsync(id);
-            if (transcript?.DeletedAt is null)
+            if (transcript is null || transcript.DeletedAt is not null)
             {
                 return Results.NotFound(new { Message = "Transcript not found." });
             }
