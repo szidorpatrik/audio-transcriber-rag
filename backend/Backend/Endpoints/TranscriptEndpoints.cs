@@ -15,9 +15,14 @@ public static class TranscriptEndpoints
 
         group.MapGet("/", GetTranscripts);
         group.MapGet("/{id:guid}", GetTranscriptById);
-        
+
         group.MapPost("/", CreateTranscript)
             .AddEndpointFilter<ValidationFilter<TranscriptCreateRequest>>();
+
+        group.MapPut("/{id:guid}", UpdateTranscript)
+            .AddEndpointFilter<ValidationFilter<TranscriptUpdateRequest>>();
+
+        group.MapDelete("/{id:guid}", DeleteTranscript);
 
         return app;
     }
@@ -26,7 +31,7 @@ public static class TranscriptEndpoints
     public static async Task<IResult> GetTranscripts(AppDbContext db)
     {
         var transcripts = await db.Transcripts.AsNoTracking().ToListAsync();
-        var response = transcripts.Select(t => t.ToResponse());
+        var response = transcripts.Select(t => t.ToItemResponse());
         return Results.Ok(response);
     }
 
@@ -54,11 +59,61 @@ public static class TranscriptEndpoints
 
             var response = newTranscript.ToResponse();
 
-            return Results.Created($"/api/transcripts/{response.Id}", response);
+            return Results.Accepted($"/api/transcripts/{response.Id}", response);
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript");
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript.");
+        }
+    }
+
+    public static async Task<IResult> UpdateTranscript(Guid id, TranscriptUpdateRequest request, AppDbContext db)
+    {
+        try
+        {
+            var transcript = await db.Transcripts.FindAsync(id);
+
+            if (transcript is null)
+            {
+                return Results.NotFound(new { Message = "Transcript not found." });
+            }
+
+            transcript.Title = request.Title;
+            transcript.Language = request.Language;
+            transcript.Description = request.Description;
+            transcript.Content = request.Content;
+            transcript.ContentRaw = request.ContentRaw;
+            transcript.Summary = request.Summary;
+            transcript.UpdatedAt = DateTime.UtcNow;
+
+            await db.SaveChangesAsync();
+
+            return Results.Ok(transcript.ToResponse());
+        }
+        catch (Exception ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error updating transcript.");
+        }
+    }
+
+    public static async Task<IResult> DeleteTranscript(Guid id, AppDbContext db)
+    {
+        try
+        {
+            var transcript = await db.Transcripts.FindAsync(id);
+            if (transcript is null)
+            {
+                return Results.NotFound(new { Message = "Transcript not found." });
+            }
+
+            db.Transcripts.Remove(transcript);
+            await db.SaveChangesAsync();
+
+            return Results.NoContent();
+        }
+        catch (Exception ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error deleting transcript.");
         }
     }
 }

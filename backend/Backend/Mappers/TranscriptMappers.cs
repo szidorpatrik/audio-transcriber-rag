@@ -16,7 +16,7 @@ public static class TranscriptMappers
             UpdatedAt = DateTime.UtcNow
         };
     }
-    
+
     public static TranscriptResponse ToResponse(this Transcript transcript)
     {
         return new TranscriptResponse
@@ -31,11 +31,26 @@ public static class TranscriptMappers
             Status = transcript.Status,
             CreatedAt = transcript.CreatedAt,
             UpdatedAt = transcript.UpdatedAt,
-            
+
             // Map the child collection safely using Linq
             BulletPoints = transcript.BulletPoints
                 .Select(bp => bp.ToResponse())
                 .ToList()
+        };
+    }
+
+    public static TranscriptItemResponse ToItemResponse(this Transcript transcript)
+    {
+        return new TranscriptItemResponse
+        {
+            Id = transcript.Id,
+            Title = transcript.Title,
+            FileName = transcript.FileName,
+            Language = transcript.Language,
+            Description = transcript.Description,
+            Status = transcript.Status,
+            CreatedAt = transcript.CreatedAt,
+            UpdatedAt = transcript.UpdatedAt
         };
     }
 }

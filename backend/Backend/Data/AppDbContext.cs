@@ -18,27 +18,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         transcript.Property(t => t.Id)
             .HasDefaultValueSql("uuidv7()");
 
+        // Enum conversion
         transcript.Property(t => t.Status)
             .HasConversion(
                 v => v.ToString().ToLowerInvariant(),
-                v => Enum.Parse<TranscriptStatus>(v, true));
+                v => Enum.Parse<TranscriptStatus>(v, true))
+            .HasMaxLength(30)
+            .IsRequired();
 
         transcript.Property(t => t.Language)
             .HasConversion(
                 v => v.ToString().ToLowerInvariant(),
-                v => Enum.Parse<Language>(v, true)
-            );
+                v => Enum.Parse<Language>(v, true))
+            .HasMaxLength(20)
+            .IsRequired();
 
-        // Constraints
-        transcript.Property(t => t.Status)
-            .HasConversion<string>()
-            .HasMaxLength(30);
-
-        transcript
-            .Property(t => t.Language)
-            .HasConversion<string>()
-            .HasMaxLength(20);
-
+        // Text Length Constraints
         transcript.Property(t => t.Title)
             .HasMaxLength(Transcript.MaxTitleLength)
             .IsRequired();

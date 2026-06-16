@@ -7,8 +7,6 @@ namespace Backend.Validators;
 
 public sealed class BulletPointCreateRequestValidator : AbstractValidator<BulletPointCreateRequest>
 {
-    private static readonly FileExtensionContentTypeProvider ContentTypeProvider = new();
-
     public BulletPointCreateRequestValidator()
     {
         RuleFor(x => x.Title)

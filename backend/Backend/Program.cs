@@ -28,6 +28,7 @@ builder.Services.AddRazorComponents()
 
 // Validators
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.TranscriptCreateRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.TranscriptUpdateRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.BulletPointCreateRequestValidator>();
 
 // Swagger

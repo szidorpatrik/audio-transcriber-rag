@@ -18,7 +18,7 @@ public sealed class Transcript
     public string Content { get; set; } = string.Empty;
     public string ContentRaw { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
-    public List<BulletPoint> BulletPoints { get; set; } = new();
+    public List<BulletPoint> BulletPoints { get; set; } = [];
     public TranscriptStatus Status { get; set; } = TranscriptStatus.Pending;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

@@ -15,9 +15,20 @@ public class JsonExceptionMiddleware(RequestDelegate next)
             context.Response.ContentType = "application/problem+json";
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
 
-            // Extract the json path property name safely (e.g., "$.fileName" -> "fileName")
-            var propertyName = jsonException.Path?.Replace("$.", "") ?? "Payload";
+            var propertyName = jsonException.Path ?? string.Empty;
+            var errorMessage = "Type mismatch.";
 
+            // Check if the error is structural (Root document syntax violation)
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == "$")
+            {
+                propertyName = "Payload";
+                errorMessage = "Invalid JSON syntax.";
+            }
+            else
+            {
+                propertyName = propertyName.Replace("$.", "");
+            }
+            
             // Format exactly like standard RFC 7807 validation problems
             var problemDetails = new
             {
@@ -26,7 +37,7 @@ public class JsonExceptionMiddleware(RequestDelegate next)
                 status = StatusCodes.Status400BadRequest,
                 errors = new Dictionary<string, string[]>
                 {
-                    { propertyName, ["Invalid type."] }
+                    { propertyName, [errorMessage] }
                 }
             };
 

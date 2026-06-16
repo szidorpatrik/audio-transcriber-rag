@@ -12,12 +12,12 @@ public static class BulletPointMappers
             TranscriptId = request.TranscriptId,
             Title = request.Title,
             Content = request.Content,
-            Position =  request.Position,
+            Position = request.Position,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt =  DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
         };
-    } 
-    
+    }
+
     public static BulletPointResponse ToResponse(this BulletPoint bulletPoint)
     {
         return new BulletPointResponse
@@ -27,6 +27,8 @@ public static class BulletPointMappers
             Title = bulletPoint.Title,
             Content = bulletPoint.Content,
             Position = bulletPoint.Position,
+            CreatedAt = bulletPoint.CreatedAt,
+            UpdatedAt = bulletPoint.UpdatedAt,
         };
     }
 }

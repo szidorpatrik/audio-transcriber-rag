@@ -12,11 +12,13 @@ public sealed class TranscriptCreateRequestValidator : AbstractValidator<Transcr
     public TranscriptCreateRequestValidator()
     {
         RuleFor(x => x.Title)
+            .NotEmpty().WithMessage("Title is required.")
             .MaximumLength(Transcript.MaxTitleLength)
             .WithMessage($"Title cannot exceed {Transcript.MaxTitleLength} characters.");
 
         RuleFor(x => x.Language)
-            .IsInEnum().WithMessage("The selected language is not supported.");
+            .IsInEnum()
+            .WithMessage("The selected language is not supported.");
         
         RuleFor(x => x.File)
             .NotNull().WithMessage("File is required.")
