@@ -2,6 +2,7 @@ using MudBlazor.Services;
 using Backend.Components;
 using Backend.Data;
 using Backend.Endpoints;
+using Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using FluentValidation;
 using Microsoft.OpenApi;
@@ -31,6 +32,10 @@ builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.Transcri
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.TranscriptUpdateRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.BulletPointCreateRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.BulletPointUpdateRequestValidator>();
+
+// Services
+builder.Services.AddScoped<ITranscriptService, TranscriptService>();
+builder.Services.AddScoped<IBulletPointService, BulletPointService>();
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -89,14 +94,14 @@ app.UseAntiforgery();
 app.UseMiddleware<Backend.Middlewares.JsonExceptionMiddleware>();
 
 // Map Endpoints
-app.MapTranscriptEndpoints();
-app.MapBulletPointEndpoints();
+var apiGroupV1 = app.MapGroup("/api/v1");
+apiGroupV1.MapTranscriptEndpoints();
+apiGroupV1.MapBulletPointEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(Backend.Client._Imports).Assembly);
-
 
 app.Run();

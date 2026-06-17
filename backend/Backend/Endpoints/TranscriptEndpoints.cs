@@ -1,9 +1,7 @@
-using Backend.Data;
 using Backend.DTOs;
 using Backend.Filters;
-using Backend.Mappers;
+using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Endpoints;
 
@@ -11,7 +9,7 @@ public static class TranscriptEndpoints
 {
     public static IEndpointRouteBuilder MapTranscriptEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/transcripts")
+        var group = app.MapGroup("/transcripts")
             .WithTags("Transcripts");
 
         group.MapGet("/", GetTranscripts)
@@ -43,62 +41,31 @@ public static class TranscriptEndpoints
         return app;
     }
 
-    // GET all transcripts
-    public static async Task<IResult> GetTranscripts(AppDbContext db)
+    public static async Task<IResult> GetTranscripts(ITranscriptService transcriptService, CancellationToken ct)
     {
-        var transcripts = await db.Transcripts
-            .AsNoTracking()
-            .Where(x => x.DeletedAt == null)
-            .ToListAsync();
-
-        var response = transcripts.Select(t => t.ToItemResponse());
+        var response = await transcriptService.GetAllTranscriptsAsync(ct);
         return Results.Ok(response);
     }
 
-    // GET a single transcript by ID, including its bullet points
-    public static async Task<IResult> GetTranscriptById(Guid id, AppDbContext db)
+    public static async Task<IResult> GetTranscriptById(Guid id, ITranscriptService transcriptService,
+        CancellationToken ct)
     {
-        var transcript = await db.Transcripts
-            .AsNoTracking()
-            .Include(t => t.BulletPoints)
-            .FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
-
-        return transcript is null
+        var response = await transcriptService.GetTranscriptByIdAsync(id, ct);
+        return response is null
             ? Results.NotFound(new { Message = "Transcript not found." })
-            : Results.Ok(transcript.ToResponse());
+            : Results.Ok(response);
     }
 
-    public static async Task<IResult> CreateTranscript([FromForm] TranscriptCreateRequest request, AppDbContext db)
+    public static async Task<IResult> CreateTranscript(
+        [FromForm]
+        TranscriptCreateRequest request,
+        ITranscriptService transcriptService,
+        CancellationToken ct)
     {
         try
         {
-            // 1. Establish a physical target uploads folder inside the container
-            var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
-            if (!Directory.Exists(uploadDir))
-            {
-                Directory.CreateDirectory(uploadDir);
-            }
-
-            // 2. Build a unique secure storage name string to prevent file collision issues
-            var uniqueId = Guid.NewGuid().ToString();
-            var extension = Path.GetExtension(request.File.FileName);
-            var secureFileName = $"{uniqueId}{extension}";
-            var destinationPath = Path.Combine(uploadDir, secureFileName);
-
-            // 3. Open a stream and write the binary form payload data to your volume storage
-            await using (var stream = new FileStream(destinationPath, FileMode.Create))
-            {
-                await request.File.CopyToAsync(stream);
-            }
-
-            var newTranscript = request.ToEntity(secureFileName);
-
-            db.Transcripts.Add(newTranscript);
-            await db.SaveChangesAsync();
-
-            var response = newTranscript.ToResponse();
-
-            return Results.Accepted($"/api/transcripts/{response.Id}", response);
+            var response = await transcriptService.CreateTranscriptAsync(request, ct);
+            return Results.Accepted($"/transcripts/{response.Id}", response);
         }
         catch (Exception ex)
         {
@@ -106,27 +73,18 @@ public static class TranscriptEndpoints
         }
     }
 
-    public static async Task<IResult> UpdateTranscript(Guid id, TranscriptUpdateRequest request, AppDbContext db)
+    public static async Task<IResult> UpdateTranscript(
+        Guid id,
+        TranscriptUpdateRequest request,
+        ITranscriptService transcriptService,
+        CancellationToken ct)
     {
         try
         {
-            var transcript = await db.Transcripts.FindAsync(id);
-
-            if (transcript?.DeletedAt is null)
-            {
-                return Results.NotFound(new { Message = "Transcript not found." });
-            }
-
-            transcript.Title = request.Title;
-            transcript.Language = request.Language;
-            transcript.Description = request.Description;
-            transcript.Content = request.Content;
-            transcript.ContentRaw = request.ContentRaw;
-            transcript.Summary = request.Summary;
-            transcript.UpdatedAt = DateTime.UtcNow;
-
-            await db.SaveChangesAsync();
-            return Results.Ok(transcript.ToResponse());
+            var response = await transcriptService.UpdateTranscriptAsync(id, request, ct);
+            return response is null
+                ? Results.NotFound(new { Message = "Transcript not found." })
+                : Results.Ok(response);
         }
         catch (Exception ex)
         {
@@ -134,20 +92,15 @@ public static class TranscriptEndpoints
         }
     }
 
-    public static async Task<IResult> DeleteTranscript(Guid id, AppDbContext db)
+    public static async Task<IResult> DeleteTranscript(Guid id, ITranscriptService transcriptService,
+        CancellationToken ct)
     {
         try
         {
-            var transcript = await db.Transcripts.FindAsync(id);
-            if (transcript is null || transcript.DeletedAt is not null)
-            {
-                return Results.NotFound(new { Message = "Transcript not found." });
-            }
-
-            db.Transcripts.Remove(transcript);
-            await db.SaveChangesAsync();
-
-            return Results.NoContent();
+            var succeeded = await transcriptService.DeleteTranscriptAsync(id, ct);
+            return !succeeded
+                ? Results.NotFound(new { Message = "Transcript not found." })
+                : Results.NoContent();
         }
         catch (Exception ex)
         {
