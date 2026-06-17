@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Services;
 
-public sealed class TranscriptService(AppDbContext db) : ITranscriptService
+public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) : ITranscriptService
 {
     public async Task<TranscriptResponse> CreateTranscriptAsync(TranscriptCreateRequest request,
         CancellationToken ct = default)
@@ -42,11 +42,14 @@ public sealed class TranscriptService(AppDbContext db) : ITranscriptService
             await request.File.CopyToAsync(stream, ct);
         }
 
-        // 4. Map and save changes
+        // 4. Map and save initial transcript record
         var newTranscript = request.ToEntity(secureFileName);
 
         db.Transcripts.Add(newTranscript);
         await db.SaveChangesAsync(ct);
+
+        // 5. Enqueue new job
+        await queue.EnqueueAsync(newTranscript.Id);
 
         return newTranscript.ToResponse();
     }

@@ -1,5 +1,10 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER root
+
+RUN apt-get update && \
+    apt-get install -y ffmpeg && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && \
     chown -R $APP_UID:$APP_UID /home/app/.aspnet
 

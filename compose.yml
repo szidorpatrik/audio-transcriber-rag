@@ -35,6 +35,8 @@ services:
     volumes:
       - ./models/whisper:/models
     shm_size: "8gb"
+    ports:
+      - "${WHISPER_PORT}:8080"
     networks:
       - rag-network
 
@@ -53,6 +55,8 @@ services:
     volumes:
       - ./models/llm:/models
     shm_size: "8gb"
+    ports:
+      - "${LLM_PORT}:8080"
     networks:
       - rag-network
 
@@ -68,6 +72,8 @@ services:
         condition: service_healthy
     environment:
       - ConnectionStrings__DefaultConnection=${POSTGRES_CONNECTION_STRING}
+      - WHISPER_URL=${WHISPER_URL}
+      - LLM_URL=${LLM_URL}
     volumes:
       - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
     ports:
@@ -83,8 +89,7 @@ volumes:
   postgres_data:
     driver: local
     name: rag_postgres_data
-  
+
   dataprotection_keys:
     driver: local
     name: rag_dataprotection_keys
-

@@ -36,6 +36,7 @@ public static class TranscriptMappers
             // Map the child collection safely using Linq
             BulletPoints = transcript.BulletPoints
                 .Select(bp => bp.ToResponse())
+                .OrderBy(bp => bp.Position)
                 .ToList()
         };
     }

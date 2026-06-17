@@ -6,9 +6,9 @@ public sealed class Transcript
 {
     public const int MaxTitleLength = 200;
     public const int MaxFileNameLength = 255;
-    public const int MaxDescriptionLength = 1000;
-    public const int MaxContentLength = 2_000_000;
-    public const int MaxSummaryLength = 50_000;
+    public const int MaxDescriptionLength = 10_000;
+    public const int MaxContentLength = 5_000_000;
+    public const int MaxSummaryLength = 100_000;
 
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;

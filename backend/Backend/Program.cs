@@ -5,6 +5,7 @@ using Backend.Endpoints;
 using Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using FluentValidation;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi;
 
 DotNetEnv.Env.Load();
@@ -36,6 +37,27 @@ builder.Services.AddValidatorsFromAssemblyContaining<Backend.Validators.BulletPo
 // Services
 builder.Services.AddScoped<ITranscriptService, TranscriptService>();
 builder.Services.AddScoped<IBulletPointService, BulletPointService>();
+builder.Services.AddScoped<IMediaProcessor, MediaProcessor>();
+
+// HTTP clients
+builder.Services.AddHttpClient<IWhisperEngine, WhisperEngine>();
+builder.Services.AddHttpClient<ILlmEngine, LlmEngine>();
+
+// Background Workers
+builder.Services.AddSingleton<ITranscriptQueue, TranscriptQueue>();
+builder.Services.AddHostedService<TranscriptProcessingWorker>();
+
+// Multipart Form limits for the API Form Binder (Set to 2 GB)
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; 
+});
+
+// Kestrel server request limits (Set to 2 GB)
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 2L * 1024 * 1024 * 1024;
+});
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
