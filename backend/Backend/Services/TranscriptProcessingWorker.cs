@@ -1,6 +1,6 @@
 using System.Text;
+using Backend.Client.Models;
 using Backend.Data;
-using Backend.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

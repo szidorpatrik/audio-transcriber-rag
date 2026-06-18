@@ -1,5 +1,5 @@
+using Backend.Client.Models;
 using Backend.DTOs;
-using Backend.Models;
 using FluentValidation;
 
 namespace Backend.Validators;

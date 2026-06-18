@@ -1,4 +1,4 @@
-using Backend.Models;
+using Backend.Client.Models;
 using Pgvector;
 
 namespace Backend.Services;

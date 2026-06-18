@@ -1,4 +1,4 @@
-namespace Backend.Models;
+namespace Backend.Client.Models;
 
 public enum Language
 {

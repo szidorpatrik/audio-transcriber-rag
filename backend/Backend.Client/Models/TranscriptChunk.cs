@@ -2,7 +2,7 @@
 
 using Pgvector;
 
-namespace Backend.Models;
+namespace Backend.Client.Models;
 
 public sealed class TranscriptChunk
 {

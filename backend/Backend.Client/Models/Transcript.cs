@@ -1,6 +1,6 @@
 // ReSharper disable EntityFramework.ModelValidation.UnlimitedStringLength
 
-namespace Backend.Models;
+namespace Backend.Client.Models;
 
 public sealed class Transcript
 {

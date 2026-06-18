@@ -1,4 +1,4 @@
-using Backend.Models;
+using Backend.Client.Models;
 
 namespace Backend.Services;
 
