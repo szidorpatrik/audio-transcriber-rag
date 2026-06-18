@@ -19,6 +19,7 @@ public sealed class Transcript
     public string ContentRaw { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
     public List<BulletPoint> BulletPoints { get; set; } = [];
+    public List<TranscriptChunk> Chunks { get; set; } = [];
     public TranscriptStatus Status { get; set; } = TranscriptStatus.Pending;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

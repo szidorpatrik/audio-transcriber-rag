@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Backend.Models;
+using Pgvector;
 
 namespace Backend.Services;
 
@@ -12,13 +13,18 @@ public sealed partial class LlmEngine : ILlmEngine
     private readonly HttpClient _httpClient;
     private readonly ILogger<LlmEngine> _logger;
     private readonly string _llmUrl;
+    private readonly string _embeddingUrl;
 
     public LlmEngine(HttpClient httpClient, IConfiguration configuration, ILogger<LlmEngine> logger)
     {
         _httpClient = httpClient;
         _logger = logger;
-        var rawUrl = configuration["LLM_URL"] ?? "http://llm:8080/v1/chat/completions";
-        _llmUrl = rawUrl.Trim().Trim('"');
+
+        var rawLlmUrl = configuration["LLM_URL"] ?? "http://llm:8080/v1/chat/completions";
+        _llmUrl = rawLlmUrl.Trim().Trim('"');
+
+        var rawEmbeddingUrl = configuration["EMBEDDING_URL"] ?? "http://embedding:8080/embeddings";
+        _embeddingUrl = rawEmbeddingUrl.Trim().Trim('"');
     }
 
     public async Task<string> CleanTranscriptAsync(string rawText, CancellationToken ct = default)
@@ -180,7 +186,7 @@ public sealed partial class LlmEngine : ILlmEngine
 
         const string systemPrompt =
             """
-            You are a structured data extraction system specialized in creating highly optimized bullet points from audio transcripts used directly as RAG metadata.
+            You are a structured data extraction system specialized in creating highly optimized, deeply descriptive bullet points from audio transcripts used directly as RAG metadata.
             You are a strict JSON-only responder. Return ONLY valid JSON. Do not include any explanations, markdown, or code fences.
 
             Required JSON schema:
@@ -194,7 +200,11 @@ public sealed partial class LlmEngine : ILlmEngine
             }
 
             BULLETPOINT CONSTRAINTS & DENSITY:
+            - EXHAUSTIVE DETAIL & COMPREHENSIVENESS: The "details" field for each bullet point must be thorough, long, and highly descriptive. Avoid brief or superficial summaries. Each point should read like an information-dense paragraph explaining the underlying mechanics completely.
+            - MANDATORY ACRONYM & TECHNICAL EXPANSION: Whenever an acronym, abbreviations, or specialized industry term is encountered (e.g., NCB, CBTL, IECEE, CMC, TRF), you MUST explicitly spell out its full title in uppercase and provide a comprehensive explanation of its operational role, meaning, and hierarchy.
             - THEMATIC CONSOLIDATION: Each bullet point must cover a completely distinct, non-overlapping concept. If multiple events feed into the same overarching narrative or controversy, consolidate them into a single comprehensive bullet point instead of splitting them across multiple entries.
+
+            RAG & DATABASE RETRIEVAL OPTIMIZATION:
             - NO ANAPHORA/AMBIGUOUS PRONOUNS: Avoid relying on pronouns like "they," "this company," etc. Always explicitly use the actual proper nouns so each data chunk is independently searchable.
             - HIGH KEYWORD DENSITY: Ensure core industry mechanisms are explicitly stated to maximize semantic search match rates.
             - SOURCING INTEGRITY: Explicitly distinguish between the Speaker's opinion, specific individuals or commenters quoted, and broader external organizations. Never conflate a single user's comment with a systematic institutional stance.
@@ -287,6 +297,70 @@ public sealed partial class LlmEngine : ILlmEngine
         return cleaned.Trim();
     }
 
+    public List<TranscriptChunk> CreateSemanticChunks(Guid transcriptId, string cleanedText,
+        int wordsPerChunk = 300, int overlapWords = 50)
+    {
+        var chunks = new List<TranscriptChunk>();
+        if (string.IsNullOrWhiteSpace(cleanedText)) return chunks;
+
+        var words = cleanedText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return chunks;
+
+        var index = 0;
+        var chunkIndex = 0;
+
+        while (index < words.Length)
+        {
+            var take = Math.Min(wordsPerChunk, words.Length - index);
+            var chunkWords = words.Skip(index).Take(take).ToArray();
+            var content = string.Join(" ", chunkWords).Trim();
+
+            chunks.Add(new TranscriptChunk
+            {
+                TranscriptId = transcriptId,
+                ChunkIndex = chunkIndex++,
+                Content = content,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+
+            index += wordsPerChunk - overlapWords;
+            if (index < 0) index = 0;
+        }
+
+        return chunks;
+    }
+
+    public async Task<Vector?> GenerateEmbeddingAsync(string text, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+
+        try
+        {
+            using var client = new HttpClient();
+            var payload = new { text = text.Length > 8000 ? text[..8000] : text };
+
+            var response = await client.PostAsJsonAsync(_embeddingUrl, payload, ct);
+            response.EnsureSuccessStatusCode();
+
+            var result = await response.Content.ReadFromJsonAsync<EmbeddingResponse>(ct);
+            
+            if (result?.Embedding == null || result.Embedding.Count == 0)
+            {
+                _logger.LogWarning("Received empty or null embedding for text");
+                return null;
+            }
+            
+            var embeddingArray = result.Embedding.ToArray();
+            return new Vector(embeddingArray);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get embedding from {Url}", _embeddingUrl);
+            return null;
+        }
+    }
+
     #region OpenAI Payload Models
 
     private sealed class ChatCompletionRequest
@@ -346,6 +420,14 @@ public sealed partial class LlmEngine : ILlmEngine
         public string? Details { get; set; }
     }
 
+    #endregion
+
+
+    private sealed class EmbeddingResponse
+    {
+        public List<float> Embedding { get; set; } = [];
+    }
+
     [GeneratedRegex(@"^```[a-zA-Z]*\n|```$", RegexOptions.Multiline)]
     private static partial Regex MarkdownCodeFenceRegex();
 
@@ -357,6 +439,4 @@ public sealed partial class LlmEngine : ILlmEngine
 
     [GeneratedRegex(@"\n\s*\n+")]
     private static partial Regex MultipleBlankLinesRegex();
-
-    #endregion
 }

@@ -24,7 +24,7 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
         // TODO: create bullet points with LLM
 
         // 1. Uploads folder
-        var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
+        var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
         if (!Directory.Exists(uploadDir))
         {
             Directory.CreateDirectory(uploadDir);

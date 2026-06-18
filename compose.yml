@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:pg18-trixie
     container_name: db
     restart: unless-stopped
     environment:
@@ -8,8 +8,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       PGDATA: /var/lib/postgresql/18/docker
+    command: postgres -c shared_preload_libraries=vector
     volumes:
       - postgres_data:/var/lib/postgresql/18/docker
+      - ./backend/db_init/10-init-vector.sql:/docker-entrypoint-initdb.d/10-init-vector.sql
+      - ./backend/db_init/99-init-dev-db.sql:/docker-entrypoint-initdb.d/99-init-dev-db.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -17,6 +20,28 @@ services:
       retries: 5
     ports:
       - "${POSTGRES_PORT}:5432"
+    networks:
+      - rag-network
+
+  backend:
+    image: backend
+    build:
+      context: ./backend
+      dockerfile: Backend/Dockerfile
+    container_name: backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - ConnectionStrings__DefaultConnection=${POSTGRES_CONNECTION_STRING}
+      - WHISPER_URL=${WHISPER_URL}
+      - LLM_URL=${LLM_URL}
+      - EMBEDDING_URL=${EMBEDDING_URL}
+    volumes:
+      - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      - "${BACKEND_PORT}:8080"
     networks:
       - rag-network
 
@@ -60,24 +85,31 @@ services:
     networks:
       - rag-network
 
-  backend:
-    image: backend
-    build:
-      context: ./backend
-      dockerfile: Backend/Dockerfile
-    container_name: backend
+  embedding:
+    build: ./embedding
+    container_name: embedding
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    security_opt:
+      - seccomp:unconfined
+    group_add:
+      - video
+      - render
     environment:
-      - ConnectionStrings__DefaultConnection=${POSTGRES_CONNECTION_STRING}
-      - WHISPER_URL=${WHISPER_URL}
-      - LLM_URL=${LLM_URL}
+      - HF_HOME=/cache/huggingface
     volumes:
-      - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
+      - hf_cache:/cache/huggingface
+    shm_size: "2gb"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     ports:
-      - "${BACKEND_PORT}:8080"
+      - "${EMBEDDING_PORT}:8080"
     networks:
       - rag-network
 
@@ -93,3 +125,7 @@ volumes:
   dataprotection_keys:
     driver: local
     name: rag_dataprotection_keys
+
+  hf_cache:
+    driver: local
+    name: rag_hf_cache

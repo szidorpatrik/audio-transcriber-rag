@@ -37,7 +37,8 @@ public sealed class TranscriptProcessingWorker(
                 var transcript = await db.Transcripts.FindAsync([transcriptId], cancellationToken: stoppingToken);
                 if (transcript is null || transcript.DeletedAt is not null)
                 {
-                    logger.LogWarning("Job targets non-existent or deleted transcript identity context. Skipping loop block.");
+                    logger.LogWarning(
+                        "Job targets non-existent or deleted transcript identity context. Skipping loop block.");
                     continue;
                 }
 
@@ -47,7 +48,7 @@ public sealed class TranscriptProcessingWorker(
                 await db.SaveChangesAsync(stoppingToken);
 
                 // Resolve target upload paths configuration
-                var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
+                var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
                 var physicalPath = Path.Combine(uploadDir, transcript.FileName);
 
                 // 5. Multi-Stage Pipeline Execution Loop
@@ -58,7 +59,8 @@ public sealed class TranscriptProcessingWorker(
                 var rawTranscriptionTextBuilder = new StringBuilder();
                 foreach (var chunkPath in audioChunks)
                 {
-                    var chunkText = await whisperEngine.TranscribeChunkAsync(chunkPath, transcript.Language, stoppingToken);
+                    var chunkText =
+                        await whisperEngine.TranscribeChunkAsync(chunkPath, transcript.Language, stoppingToken);
                     rawTranscriptionTextBuilder.Append(chunkText).Append(' ');
 
                     // Delete the temporary chunk file to prevent disk storage bloat
@@ -70,12 +72,24 @@ public sealed class TranscriptProcessingWorker(
 
                 // Stage C: Feed raw corpus metadata blocks into LLM context engines for logical refinement
                 transcript.Content = await llmEngine.CleanTranscriptAsync(contentRaw, stoppingToken);
+
+                // === NEW: Create semantic chunks for RAG ===
+                var chunks = llmEngine.CreateSemanticChunks(transcript.Id, transcript.Content);
+
+                foreach (var ch in chunks)
+                {
+                    ch.Embedding = await llmEngine.GenerateEmbeddingAsync(ch.Content, stoppingToken);
+                }
+
+                db.TranscriptChunks.AddRange(chunks);
+
                 transcript.Summary = await llmEngine.GenerateSummaryAsync(transcript.Content, stoppingToken);
                 transcript.Description = await llmEngine.GenerateDescriptionAsync(transcript.Content, stoppingToken);
 
                 // Stage D: Extract core learning objective records
-                var bulletPoints = await llmEngine.ExtractBulletPointsAsync(transcript.Content, transcript.Id, stoppingToken);
-                
+                var bulletPoints =
+                    await llmEngine.ExtractBulletPointsAsync(transcript.Content, transcript.Id, stoppingToken);
+
                 // Track children
                 foreach (var bulletPoint in bulletPoints)
                 {
@@ -85,13 +99,14 @@ public sealed class TranscriptProcessingWorker(
                 // 6. Complete Transaction Lifecycle
                 transcript.Status = TranscriptStatus.Completed;
                 transcript.UpdatedAt = DateTime.UtcNow;
-                
+
                 await db.SaveChangesAsync(stoppingToken);
                 logger.LogInformation("Job finished processing successfully. Updated state: {Id}", transcriptId);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Critical fault exception thrown during context parsing loop for identity: {Id}", transcriptId);
+                logger.LogError(ex, "Critical fault exception thrown during context parsing loop for identity: {Id}",
+                    transcriptId);
 
                 if (transcriptId != Guid.Empty)
                 {
@@ -99,8 +114,9 @@ public sealed class TranscriptProcessingWorker(
                     {
                         using var backupScope = serviceProvider.CreateScope();
                         var fallbackDb = backupScope.ServiceProvider.GetRequiredService<AppDbContext>();
-                        var failedTranscript = await fallbackDb.Transcripts.FindAsync([transcriptId], cancellationToken: stoppingToken);
-                        
+                        var failedTranscript =
+                            await fallbackDb.Transcripts.FindAsync([transcriptId], cancellationToken: stoppingToken);
+
                         if (failedTranscript is not null)
                         {
                             failedTranscript.Status = TranscriptStatus.Failed;

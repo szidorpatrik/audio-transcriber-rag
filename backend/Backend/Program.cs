@@ -21,7 +21,7 @@ builder.Services.AddMudServices();
 // Postgres DbContext
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseNpgsql(connectionString, npgsqlOptions => { npgsqlOptions.UseVector(); }));
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -48,16 +48,10 @@ builder.Services.AddSingleton<ITranscriptQueue, TranscriptQueue>();
 builder.Services.AddHostedService<TranscriptProcessingWorker>();
 
 // Multipart Form limits for the API Form Binder (Set to 2 GB)
-builder.Services.Configure<FormOptions>(options =>
-{
-    options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; 
-});
+builder.Services.Configure<FormOptions>(options => { options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; });
 
 // Kestrel server request limits (Set to 2 GB)
-builder.WebHost.ConfigureKestrel(options =>
-{
-    options.Limits.MaxRequestBodySize = 2L * 1024 * 1024 * 1024;
-});
+builder.WebHost.ConfigureKestrel(options => { options.Limits.MaxRequestBodySize = 2L * 1024 * 1024 * 1024; });
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();

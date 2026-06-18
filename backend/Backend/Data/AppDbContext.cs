@@ -1,5 +1,6 @@
 using Backend.Models;
 using Microsoft.EntityFrameworkCore;
+using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Data;
 
@@ -7,16 +8,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Transcript> Transcripts => Set<Transcript>();
     public DbSet<BulletPoint> BulletPoints => Set<BulletPoint>();
+    public DbSet<TranscriptChunk> TranscriptChunks => Set<TranscriptChunk>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // DB Extension
+        modelBuilder.HasPostgresExtension("vector");
 
         // Transcript
         var transcript = modelBuilder.Entity<Transcript>();
 
         transcript.Property(t => t.Id)
             .HasDefaultValueSql("uuidv7()");
+
+        transcript.HasMany(t => t.Chunks)
+            .WithOne(c => c.Transcript)
+            .HasForeignKey(c => c.TranscriptId);
 
         // Enum conversion
         transcript.Property(t => t.Status)
@@ -67,5 +76,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         bulletpoint.Property(t => t.Content)
             .HasMaxLength(BulletPoint.MaxContentLength)
             .IsRequired();
+
+        // Chunks
+        var chunk = modelBuilder.Entity<TranscriptChunk>();
+
+        chunk.Property(c => c.Id)
+            .HasDefaultValueSql("uuidv7()");
+
+        chunk.Property(c => c.Content)
+            .HasMaxLength(TranscriptChunk.MaxContentLength)
+            .IsRequired();
+
+        chunk.Property(c => c.Embedding)
+            .HasColumnType("vector(1024)")
+            .IsRequired(false);
+
+        chunk.HasOne(c => c.Transcript)
+            .WithMany(t => t.Chunks)
+            .HasForeignKey(c => c.TranscriptId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        chunk.HasIndex(c => c.TranscriptId);
+        chunk.HasIndex(c => new { c.TranscriptId, c.ChunkIndex });
     }
 }
