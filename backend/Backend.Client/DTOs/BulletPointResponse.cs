@@ -1,4 +1,4 @@
-namespace Backend.DTOs;
+namespace Backend.Client.DTOs;
 
 public sealed class BulletPointResponse
 {

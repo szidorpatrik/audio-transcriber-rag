@@ -1,3 +1,4 @@
+using Backend.Client.DTOs;
 using Backend.DTOs;
 
 namespace Backend.Services;

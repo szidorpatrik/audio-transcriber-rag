@@ -1,3 +1,4 @@
+using Backend.Client.DTOs;
 using Backend.DTOs;
 using Backend.Filters;
 using Backend.Services;
