@@ -3,6 +3,7 @@ using Backend.Components;
 using Backend.Data;
 using Backend.Endpoints;
 using Backend.Services;
+using Backend.Client.Services;
 using Microsoft.EntityFrameworkCore;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.Features;
@@ -42,6 +43,10 @@ builder.Services.AddScoped<IMediaProcessor, MediaProcessor>();
 // HTTP clients
 builder.Services.AddHttpClient<IWhisperEngine, WhisperEngine>();
 builder.Services.AddHttpClient<ILlmEngine, LlmEngine>();
+builder.Services.AddHttpClient<IClientTranscriptService, ClientTranscriptService>(client =>
+{
+    client.BaseAddress = new Uri("http://127.0.0.1:8080/");
+});
 
 // Background Workers
 builder.Services.AddSingleton<ITranscriptQueue, TranscriptQueue>();

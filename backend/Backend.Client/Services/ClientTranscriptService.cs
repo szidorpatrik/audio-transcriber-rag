@@ -41,4 +41,13 @@ public sealed class ClientTranscriptService(HttpClient http) : IClientTranscript
         var response = await http.DeleteAsync($"api/v1/transcripts/{id}", ct);
         return response.IsSuccessStatusCode;
     }
+    
+    public async Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync($"api/v1/transcripts/{id}/chat", request, ct);
+        response.EnsureSuccessStatusCode();
+    
+        var result = await response.Content.ReadFromJsonAsync<ChatResponse>(ct);
+        return result ?? new ChatResponse { Answer = "An empty payload sequence returned from server." };
+    }
 }

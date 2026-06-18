@@ -3,6 +3,7 @@ using Backend.Data;
 using Backend.DTOs;
 using Backend.Mappers;
 using Microsoft.EntityFrameworkCore;
+using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Services;
 
@@ -11,19 +12,6 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
     public async Task<TranscriptResponse> CreateTranscriptAsync(TranscriptCreateRequest request,
         CancellationToken ct = default)
     {
-        // TODO: save File to disk,
-        // TODO: create a background runner with List of pending transcript ids, to process,
-        // TODO: client should poll the transcript's status or websocket?,
-        // TODO: create a process to run ffmpeg,
-        // TODO: convert with ffmpeg,
-        // TODO: chop it to pieces with ffmpeg,
-        // TODO: feed each piece to whisper,
-        // TODO: join the pieces together,
-        // TODO: clean transcript with LLM,
-        // TODO: create description with LLM,
-        // TODO: create summary with LLM,
-        // TODO: create bullet points with LLM
-
         // 1. Uploads folder
         var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
         if (!Directory.Exists(uploadDir))
@@ -105,5 +93,64 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
         transcript.DeletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, ILlmEngine llmEngine,
+        CancellationToken ct)
+    {
+        // 1. Verify the transcript exists
+        var transcriptExists = await db.Transcripts.AnyAsync(t => t.Id == id && t.DeletedAt == null, ct);
+        if (!transcriptExists)
+        {
+            throw new KeyNotFoundException("Transcript reference context target missing.");
+        }
+
+        // 2. Compute the 1024-dimensional query embedding via Nomic/Mxbai Python engine
+        var queryEmbedding = await llmEngine.GenerateEmbeddingAsync(request.Question, ct);
+        if (queryEmbedding is null)
+        {
+            throw new InvalidOperationException("Failed to calculate semantic space dimensions.");
+        }
+
+        // 3. Perform the pgvector Similarity Search using True Cosine Distance matching
+        var contextChunks = await db.TranscriptChunks
+            .AsNoTracking()
+            .Where(c => c.TranscriptId == id && c.Embedding != null)
+            .OrderBy(c => c.Embedding!.CosineDistance(queryEmbedding))
+            .Take(4)
+            .Select(c => c.Content)
+            .ToListAsync(ct);
+
+        if (contextChunks.Count == 0)
+        {
+            return new ChatResponse { Answer = "No matching transcript segments found to formulate an answer." };
+        }
+
+        // 4. Construct the RAG Grounded Context Block
+        var contextCorpus = string.Join("\n\n---\n\n", contextChunks);
+
+        // 5. Structure the System Prompt to prevent LLM hallucinations
+        const string systemPrompt =
+            """
+            You are a precise corporate intelligence and learning assistant. Your task is to answer the user's question using ONLY the provided transcript segments.
+
+            CRITICAL INSTRUCTIONS:
+            - Rely strictly on the provided transcript facts. Do NOT invent, assume, or extrapolate information.
+            - If the question cannot be answered completely using only the text segments provided, state clearly that the transcript does not provide sufficient data to answer.
+            - Maintain a factual, clear, and professional corporate tone. Do not mention "the context chunks" or "the database" to the end user—simply answer using the text as your knowledge source.
+            """;
+
+        var userPrompt =
+            $"""
+             [TRANSCRIPT SEGMENTS FOR REFERENCE]
+             {contextCorpus}
+
+             [USER QUESTION]
+             {request.Question}
+             """;
+
+        var answerText = await llmEngine.SendChatRequestAsync(systemPrompt, userPrompt, ct);
+
+        return new ChatResponse { Answer = answerText };
     }
 }

@@ -360,6 +360,13 @@ public sealed partial class LlmEngine : ILlmEngine
             return null;
         }
     }
+    
+    public async Task<string> SendChatRequestAsync(string systemPrompt, string userPrompt, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userPrompt)) return string.Empty;
+    
+        return await ExecuteChatCompletionAsync(systemPrompt, userPrompt, requestJson: false, ct);
+    }
 
     #region OpenAI Payload Models
 

@@ -3,6 +3,7 @@ using Backend.DTOs;
 using Backend.Filters;
 using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
+using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Endpoints;
 
@@ -36,6 +37,12 @@ public static class TranscriptEndpoints
 
         group.MapDelete("/{id:guid}", DeleteTranscript)
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        group.MapPost("/{id:guid}/chat", ChatTranscriptAsync)
+            .Produces<ChatResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -106,6 +113,33 @@ public static class TranscriptEndpoints
         catch (Exception ex)
         {
             return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error deleting transcript.");
+        }
+    }
+
+    public static async Task<IResult> ChatTranscriptAsync(
+        Guid id,
+        ChatRequest request,
+        ITranscriptService transcriptService,
+        ILlmEngine llmEngine,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.Question))
+            {
+                return Results.BadRequest("Question block parameter cannot be empty.");
+            }
+
+            var response = await transcriptService.ChatTranscriptAsync(id, request, llmEngine, ct);
+            return Results.Ok(response);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return Results.NotFound(new { Message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error querying RAG knowledge base");
         }
     }
 }

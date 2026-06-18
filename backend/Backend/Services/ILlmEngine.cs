@@ -17,4 +17,6 @@ public interface ILlmEngine
     // Generates structural child points
     Task<List<BulletPoint>> ExtractBulletPointsAsync(string cleanText, Guid transcriptId,
         CancellationToken ct = default);
+    
+    Task<string> SendChatRequestAsync(string systemPrompt, string userPrompt, CancellationToken ct = default);
 }
