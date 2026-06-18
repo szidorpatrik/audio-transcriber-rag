@@ -1,6 +1,5 @@
 using Backend.Client.Models;
 using Microsoft.EntityFrameworkCore;
-using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Data;
 
