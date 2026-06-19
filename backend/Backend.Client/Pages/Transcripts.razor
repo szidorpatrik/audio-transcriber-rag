@@ -1,4 +1,5 @@
 @page "/transcripts"
+@using MudBlazor.Components
 @inject IClientTranscriptService TranscriptService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
@@ -8,17 +9,26 @@
 
 
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
-    <MudText Typo="Typo.h3">Transcripts</MudText>
-    <MudTable Items="@_transcripts"
+    <MudTable @ref="_table"
+              Items="@_transcripts"
               Loading="@_isLoading"
               LoadingContent="_loadingContent"
               LoadingContentBody="_loadingContentBody"
+              Filter="FilterFunc"
               Hover="true"
               FixedHeader="true"
+              Height="100%"
               SortLabel="Sort By"
               Breakpoint="Breakpoint.Sm"
               Elevation="2"
               Class="mt-4">
+        <ToolBarContent>
+            <MudText Typo="Typo.h6">Transcripts</MudText>
+            <MudSpacer/>
+            <MudTextField @bind-Value="_searchString" Placeholder="Search" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                          Class="mt-0"></MudTextField>
+        </ToolBarContent>
         <HeaderContent>
             <MudTh>
                 <MudTableSortLabel SortBy="new Func<TranscriptItemResponse, object>(x => x.Title)">
@@ -68,7 +78,7 @@
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText>No transcripts found. Upload a new media file to begin.</MudText>
+            <MudText>No transcripts found.</MudText>
         </NoRecordsContent>
     </MudTable>
 </MudContainer>
@@ -76,7 +86,10 @@
 @code {
     private IEnumerable<TranscriptItemResponse> _transcripts = [];
     private bool _isLoading = true;
+
+    private MudTable<TranscriptItemResponse> _table;
     private PeriodicTimer? _periodicTimer;
+    private string _searchString = null!;
     private CancellationTokenSource _cts = new();
 
     private readonly RenderFragment _loadingContent = @<MudSkeleton/>;
@@ -168,6 +181,17 @@
         {
             Snackbar.Add("Unable to execute transaction unmapping step.", Severity.Error);
         }
+    }
+
+    private bool FilterFunc(TranscriptItemResponse item) => FilterItems(item, _searchString);
+
+    private bool FilterItems(TranscriptItemResponse item, string searchString)
+    {
+        if (string.IsNullOrWhiteSpace(searchString))
+            return true;
+        if (item.Title.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return item.Description.Contains(searchString, StringComparison.OrdinalIgnoreCase);
     }
 
     public void Dispose()
