@@ -1,145 +1,225 @@
 @page "/transcripts/{Id:guid}"
-@using Backend.Client.Services
-@using Backend.Client.DTOs
-@using Backend.Client.Models
 @inject IClientTranscriptService TranscriptService
 @inject ISnackbar Snackbar
 
 <PageTitle>Transcript Insights Panel</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
-    @if (_transcript == null)
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 h-100">
+
+    @switch (_transcript?.Status)
     {
-        <MudStack AlignItems="AlignItems.Center" Class="mt-12">
-            <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
-            <MudText Typo="Typo.h6">Loading AI Document Space Metrics...</MudText>
-        </MudStack>
-    }
-    else
-    {
-        <MudText Typo="Typo.h4" Bold="true" Class="mb-2">@_transcript.Title</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6 font-monospace">Project ID: @_transcript.Id</MudText>
+        case TranscriptStatus.Completed:
+            <MudPaper Class="rounded">
+                <MudTabs Centered="true" MinimumTabWidth="20px" Border="true" Rounded="true">
+                    <MudTabPanel Icon="@Icons.Material.Filled.Description">
+                        <MudCard Elevation="0" Class="h-100">
+                            <MudCardHeader>
+                                <CardHeaderContent>
+                                    <MudText Typo="Typo.h5">@_transcript.Title</MudText>
+                                    <MudStack Row="true" Spacing="2" Class="mt-1">
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary"
+                                                 Variant="Variant.Outlined">@_transcript.Language.ToString()</MudChip>
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success"
+                                                 Variant="Variant.Outlined">@_transcript.Status.ToString()</MudChip>
+                                    </MudStack>
+                                </CardHeaderContent>
+                            </MudCardHeader>
+                            <MudCardContent>
+                                <MudText Typo="Typo.h6" Class="mb-2">Summary</MudText>
+                                <MudText Typo="Typo.body1"
+                                         Class="mb-6 mud-text-secondary">@_transcript.Summary</MudText>
 
-        <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-6" Color="Color.Primary">
-            
-            <MudTabPanel Text="Executive Insights" Icon="@Icons.Material.Filled.Analytics">
-                <MudGrid>
-                    <MudItem xs="12" md="8">
-                        <MudCard Elevation="0" Class="pa-4 rounded-lg" Style="/*background-color: var(--mud-palette-background-gray);*/">
-                            <MudText Typo="Typo.h6" Bold="true" Class="mb-2" Color="Color.Primary">AI Executive Summary</MudText>
-                            <MudText Typo="Typo.body1" Style="line-height: 1.7;">@_transcript.Summary</MudText>
+                                @if (_transcript.BulletPoints.Any())
+                                {
+                                    <MudText Typo="Typo.h6" Class="mb-2">Key Highlights</MudText>
+                                    <MudList T="string" ReadOnly="true">
+                                        @foreach (var bp in _transcript.BulletPoints.OrderBy(x => x.Position))
+                                        {
+                                            <MudListItem Icon="@Icons.Material.Filled.Lightbulb"
+                                                         IconColor="Color.Info">
+                                                <MudText Typo="Typo.subtitle2">@bp.Title</MudText>
+                                                <MudText Typo="Typo.body2"
+                                                         Class="mud-text-secondary">@bp.Content</MudText>
+                                            </MudListItem>
+                                        }
+                                    </MudList>
+                                }
+                            </MudCardContent>
                         </MudCard>
+                    </MudTabPanel>
+                    <MudTabPanel Icon="@Icons.Material.Filled.QuestionAnswer">
+                        <MudCard Elevation="0" Class="d-flex flex-column" Style="height: 75vh;">
+                            <MudCardHeader Class="border-b mud-border-lines-default">
+                                <CardHeaderContent>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center">
+                                        <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary"/>
+                                        <MudText Typo="Typo.h6">AI Assistant</MudText>
+                                    </MudStack>
+                                </CardHeaderContent>
+                            </MudCardHeader>
 
-                        <MudText Typo="Typo.h5" Bold="true" Class="mt-6 mb-4">Extracted Core Concepts & Context</MudText>
-                        <MudStack Spacing="3">
-                            @foreach (var point in _transcript.BulletPoints.OrderBy(p => p.Position))
-                            {
-                                <MudCard Elevation="1" Class="pa-4 rounded-lg border-primary" Style="border-left: 4px solid /*var(--mud-palette-primary)*/;">
-                                    <MudText Typo="Typo.subtitle1" Bold="true" Color="Color.Primary">@point.Title</MudText>
-                                    <MudText Typo="Typo.body2" Class="mt-2 text-justify" Style="line-height: 1.6;">@point.Content</MudText>
-                                </MudCard>
-                            }
-                        </MudStack>
-                    </MudItem>
+                            <MudCardContent Class="flex-grow-1 overflow-y-auto">
+                                @if (!_chatHistory.Any())
+                                {
+                                    <MudStack AlignItems="AlignItems.Center" Class="mt-10 opacity-50">
+                                        <MudIcon Icon="@Icons.Material.Filled.Chat" Size="Size.Large"/>
+                                        <MudText Typo="Typo.body1">Ask a question against the transcription context.
+                                        </MudText>
+                                    </MudStack>
+                                }
 
-                    <MudItem xs="12" md="4">
-                        <MudCard Elevation="1" Class="pa-4 rounded-lg">
-                            <MudText Typo="Typo.h6" Bold="true" Class="mb-3">Metadata Cluster</MudText>
-                            <MudDivider Class="mb-3" />
-                            <MudStack Spacing="2">
-                                <div class="d-flex justify-space-between">
-                                    <MudText Typo="Typo.body2" Color="Color.Secondary">Source Track:</MudText>
-                                    <MudText Typo="Typo.body2" Class="font-monospace text-truncate" Style="max-width: 150px;">@_transcript.FileName</MudText>
-                                </div>
-                                <div class="d-flex justify-space-between">
-                                    <MudText Typo="Typo.body2" Color="Color.Secondary">Language Mode:</MudText>
-                                    <MudText Typo="Typo.body2" Bold="true">@_transcript.Language.ToString().ToUpper()</MudText>
-                                </div>
-                                <div class="d-flex justify-space-between">
-                                    <MudText Typo="Typo.body2" Color="Color.Secondary">Ingested Time:</MudText>
-                                    <MudText Typo="Typo.body2">@_transcript.CreatedAt.ToLocalTime().ToString("g")</MudText>
-                                </div>
-                            </MudStack>
+                                <MudStack Spacing="4">
+                                    @foreach (var msg in _chatHistory)
+                                    {
+                                        <MudPaper Elevation="1"
+                                                  Class="@(msg.IsUser ? "pa-3 ml-auto mud-theme-primary" : "pa-3 mr-auto mud-theme-surface")"
+                                                  Style="max-width: 85%; border-radius: 12px;">
+                                            <MudText Typo="Typo.body2"
+                                                     Style="@(msg.IsUser ? "color: white;" : "")">@msg.Text</MudText>
+                                        </MudPaper>
+                                    }
+                                    @if (_isChatLoading)
+                                    {
+                                        <MudPaper Elevation="1" Class="pa-3 mr-auto mud-theme-surface"
+                                                  Style="border-radius: 12px;">
+                                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                                <MudProgressCircular Indeterminate="true" Size="Size.Small"
+                                                                     Color="Color.Primary"/>
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                    Generating Summary...
+                                                </MudText>
+                                            </MudStack>
+                                        </MudPaper>
+                                    }
+                                </MudStack>
+                            </MudCardContent>
+
+                            <MudCardActions Class="pa-4 border-t mud-border-lines-default">
+                                <MudTextField @bind-Value="_currentQuestion"
+                                              Placeholder="Query transcript segment..."
+                                              Variant="Variant.Outlined"
+                                              OnKeyUp="EvaluateChatKeyStroke" Immediate="true" FullWidth="true"
+                                              Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Send"
+                                              AdornmentColor="Color.Primary"
+                                              OnAdornmentClick="SubmitRagQuestionAsync" Disabled="@_isChatLoading"
+                                              Margin="Margin.Dense"/>
+                            </MudCardActions>
                         </MudCard>
-                    </MudItem>
-                </MudGrid>
-            </MudTabPanel>
+                    </MudTabPanel>
+                </MudTabs>
+            </MudPaper>
+            break;
+        case TranscriptStatus.Pending:
+            <MudPaper Class="pa-8 rounded">
+                <MudStack AlignItems="AlignItems.Center" Spacing="3">
 
-            <MudTabPanel Text="Full Text Corpus" Icon="@Icons.Material.Filled.Description">
-                <MudCard Elevation="0" Class="pa-4 border rounded-lg max-vh-50 overflow-y-auto">
-                    <MudText Typo="Typo.body1" Style="white-space: pre-line; line-height: 1.8; letter-spacing: 0.3px;">
-                        @_transcript.Content
+                    <MudIcon Icon="@Icons.Material.Filled.Schedule"
+                             Size="Size.Large"
+                             Color="Color.Default"/>
+
+                    <MudText Typo="Typo.h5">
+                        Transcript queued
                     </MudText>
-                </MudCard>
-            </MudTabPanel>
 
-            <MudTabPanel Text="Grounded AI Chat (RAG)" Icon="@Icons.Material.Filled.Forum">
-                <MudCard Elevation="1" Class="rounded-lg pa-4 d-flex flex-column" Style="height: 600px;">
-                    
-                    <div class="flex-grow-1 overflow-y-auto mb-4 pr-2" style="/*background-color: var(--mud-palette-background-gray)*/; border-radius: 8px; padding: 16px;">
-                        @if (_chatHistory.Count == 0)
-                        {
-                            <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="h-100 opacity-50 text-center">
-                                <MudIcon Icon="@Icons.Material.Filled.QuestionAnswer" Size="Size.Large" Color="Color.Primary" />
-                                <MudText Typo="Typo.body1">Ask any technical question regarding this transcript.<br />The local RAG engine will perform a similarity search to ground the answer.</MudText>
-                            </MudStack>
-                        }
-                        else
-                        {
-                            <MudStack Spacing="3">
-                                @foreach (var msg in _chatHistory)
-                                {
-                                    <div class="@(msg.IsUser ? "d-flex justify-end" : "d-flex justify-start")">
-                                        <MudCard Elevation="1" Class="pa-3" 
-                                                 Style="@(msg.IsUser ? "max-width: 75%; background-color: var(--mud-palette-primary); color: white; border-radius: 16px 16px 0px 16px;" : "max-width: 75%; background-color: var(--mud-palette-surface); border-radius: 16px 16px 16px 0px;")">
-                                            <MudText Typo="Typo.body2" Bold="true" Class="mb-1" Color="@(msg.IsUser ? Color.Inherit : Color.Primary)">
-                                                @(msg.IsUser ? "You" : "Local RAG Assistant")
-                                            </MudText>
-                                            <MudText Typo="Typo.body1" Style="white-space: pre-line; line-height: 1.5;">@msg.Text</MudText>
-                                        </MudCard>
-                                    </div>
-                                }
-                                @if (_isChatLoading)
-                                {
-                                    <div class="d-flex justify-start">
-                                        <MudCard Elevation="1" Class="pa-3 border" Style="max-width: 75%; border-radius: 16px 16px 16px 0px;">
-                                            <MudProgressLinear Color="Color.Info" Indeterminate="true" Class="my-2" Style="width: 80px;" />
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">Querying 1024-dim index vectors...</MudText>
-                                        </MudCard>
-                                    </div>
-                                }
-                            </MudStack>
-                        }
-                    </div>
+                    <MudText Typo="Typo.body1"
+                             Class="mud-text-secondary text-center">
 
-                    <MudStack Row="true" AlignItems="AlignItems.Center">
-                        <MudTextField @bind-Value="_currentQuestion" 
-                                      Label="Query the context of this document..." 
-                                      Variant="Variant.Outlined" 
-                                      Disabled="_isChatLoading"
-                                      OnKeyDown="EvaluateChatKeyStroke"
-                                      Adornment="Adornment.End"
-                                      AdornmentIcon="@Icons.Material.Filled.Bolt"
-                                      AdornmentColor="Color.Warning" />
-                        <MudButton Variant="Variant.Filled" 
-                                   Color="Color.Primary" 
-                                   Size="Size.Large"
-                                   Style="height: 56px;"
-                                   OnClick="SubmitRagQuestionAsync" 
-                                   Disabled="@(string.IsNullOrWhiteSpace(_currentQuestion) || _isChatLoading)"
-                                   StartIcon="@Icons.Material.Filled.Send">
-                            Ask
-                        </MudButton>
-                    </MudStack>
-                </MudCard>
-            </MudTabPanel>
+                        Your media file has been uploaded successfully and is waiting
+                        for an available processing worker.
+                    </MudText>
 
-        </MudTabs>
+                    <MudProgressLinear Indeterminate="true"
+                                       Color="Color.Default"
+                                       Style="width: 300px;"/>
+
+                </MudStack>
+            </MudPaper>
+            break;
+        case TranscriptStatus.Processing:
+            <MudPaper Class="pa-8 rounded">
+                <MudStack AlignItems="AlignItems.Center" Spacing="3">
+
+                    <MudIcon Icon="@Icons.Material.Filled.GraphicEq"
+                             Size="Size.Large"
+                             Color="Color.Primary"/>
+
+                    <MudText Typo="Typo.h5">
+                        Generating transcript
+                    </MudText>
+
+                    <MudText Typo="Typo.body1"
+                             Class="mud-text-secondary text-center">
+
+                        Audio is being analyzed, transcribed, summarized,
+                        and indexed for AI retrieval.
+                    </MudText>
+
+                    <MudProgressCircular Indeterminate="true"
+                                         Color="Color.Primary"
+                                         Size="Size.Large"/>
+
+                </MudStack>
+            </MudPaper>
+            break;
+        case TranscriptStatus.Failed:
+            <MudPaper Class="pa-8 rounded">
+                <MudStack AlignItems="AlignItems.Center" Spacing="3">
+
+                    <MudIcon Icon="@Icons.Material.Filled.ErrorOutline"
+                             Size="Size.Large"
+                             Color="Color.Error"/>
+
+                    <MudText Typo="Typo.h5">
+                        Processing failed
+                    </MudText>
+
+                    <MudText Typo="Typo.body1"
+                             Class="mud-text-secondary text-center">
+
+                        The transcript could not be generated from this media file.
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Class="mud-text-secondary text-center">
+
+                        The file may be corrupted, unsupported, or the processing
+                        pipeline encountered an unexpected error.
+                    </MudText>
+
+                </MudStack>
+            </MudPaper>
+            break;
+        default:
+            <MudPaper Class="pa-8 rounded">
+                <MudStack AlignItems="AlignItems.Center" Spacing="3">
+
+                    <MudIcon Icon="@Icons.Material.Filled.CloudDownload"
+                             Size="Size.Large"
+                             Color="Color.Primary"/>
+
+                    <MudText Typo="Typo.h5">
+                        Loading transcript
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Class="mud-text-secondary">
+
+                        Fetching transcript data and insights...
+                    </MudText>
+
+                    <MudProgressCircular Indeterminate="true"
+                                         Color="Color.Primary"/>
+                </MudStack>
+            </MudPaper>
+            break;
     }
 </MudContainer>
 
 @code {
-    [Parameter] public Guid Id { get; set; }
+
+    [Parameter]
+    public Guid Id { get; set; }
+
     private TranscriptResponse? _transcript;
     private string _currentQuestion = string.Empty;
     private List<ChatMessageUi> _chatHistory = [];
@@ -176,7 +256,7 @@
         {
             var requestPayload = new ChatRequest { Question = userQuestion };
             var response = await TranscriptService.ChatTranscriptAsync(Id, requestPayload);
-            
+
             _chatHistory.Add(new ChatMessageUi { Text = response.Answer, IsUser = false });
         }
         catch (Exception ex)
@@ -204,4 +284,5 @@
         public string Text { get; set; } = string.Empty;
         public bool IsUser { get; set; }
     }
+
 }

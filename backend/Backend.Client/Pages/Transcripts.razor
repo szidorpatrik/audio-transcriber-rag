@@ -4,84 +4,72 @@
 @inject NavigationManager NavigationManager
 @implements IDisposable
 
-<PageTitle>Transcripts Dashboard</PageTitle>
+<PageTitle>Transcripts</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-        <MudText Typo="Typo.h4"><b>AI Transcription Hub</b></MudText>
-        <MudButton Variant="Variant.Filled"
-                   Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.UploadFile"
-                   Href="transcripts/new">
-            Upload New Media
-        </MudButton>
-    </MudStack>
 
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h3">Transcripts</MudText>
     <MudTable Items="@_transcripts"
               Loading="@_isLoading"
+              LoadingContent="_loadingContent"
+              LoadingContentBody="_loadingContentBody"
               Hover="true"
+              FixedHeader="true"
+              SortLabel="Sort By"
               Breakpoint="Breakpoint.Sm"
               Elevation="2"
-              Class="rounded-lg">
+              Class="mt-4">
         <HeaderContent>
-            <MudTh>Title</MudTh>
-            <MudTh>Source File</MudTh>
-            <MudTh>Language</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Created At</MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TranscriptItemResponse, object>(x => x.Title)">
+                    Title
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>File</MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TranscriptItemResponse, object>(x => x.Status)">
+                    Status
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TranscriptItemResponse, object>(x => x.CreatedAt)"
+                                   InitialDirection="SortDirection.Descending">
+                    Created At
+                </MudTableSortLabel>
+            </MudTh>
             <MudTh Style="text-align: right;">Actions</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Title">
-                <MudText Typo="Typo.body1"><b>@context.Title</b></MudText>
-            </MudTd>
-            <MudTd DataLabel="Source File">
-                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="font-monospace text-truncate"
-                         Style="max-width: 220px;">
-                    @context.FileName
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Language">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                    @context.Language.ToString()
-                </MudChip>
+            <MudTd DataLabel="Title">@context.Title</MudTd>
+            <MudTd DataLabel="File">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.FileName.ToString()[..8]...</MudText>
             </MudTd>
             <MudTd DataLabel="Status">
-                <MudChip T="string" Size="Size.Small"
-                         Variant="Variant.Filled"
-                         Color="@GetStatusColor(context.Status)"
-                         Icon="@GetStatusIcon(context.Status)">
+                <MudChip T="string" Color="@GetStatusColor(context.Status)" Icon="@GetStatusIcon(context.Status)"
+                         Size="Size.Small" Variant="Variant.Outlined">
                     @context.Status.ToString()
                 </MudChip>
             </MudTd>
             <MudTd DataLabel="Created At">
-                <MudText Typo="Typo.body2">@context.CreatedAt.ToLocalTime().ToString("g")</MudText>
+                <MudText Typo="Typo.body2"
+                         Class="mud-text-secondary">@context.CreatedAt.ToShortDateString() @context.CreatedAt.ToShortTimeString()</MudText>
             </MudTd>
-            <MudTd DataLabel="Actions" Style="text-align: right; white-space: nowrap;">
-                <MudTooltip Text="View Analysis" Arrow="true" Placement="Placement.Top">
-                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
-                                   Color="Color.Info"
-                                   Size="Size.Small"
-                                   Disabled="@(context.Status != TranscriptStatus.Completed)"
-                                   OnClick="@(() => ViewDetails(context.Id))"/>
-                </MudTooltip>
-
-                <MudTooltip Text="Delete Record" Arrow="true" Placement="Placement.Top">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                   Color="Color.Error"
-                                   Size="Size.Small"
-                                   OnClick="@(() => DeleteTranscript(context.Id))"/>
-                </MudTooltip>
+            <MudTd DataLabel="Actions">
+                <div class="d-flex justify-end">
+                    <MudTooltip Text="View Insights">
+                        <MudIconButton Icon="@Icons.Material.Filled.AutoAwesome" Color="Color.Primary"
+                                       OnClick="@(() => ViewDetails(context.Id))"/>
+                    </MudTooltip>
+                    <MudTooltip Text="Delete">
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                       OnClick="@(() => DeleteTranscript(context.Id))"/>
+                    </MudTooltip>
+                </div>
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Typo="Typo.body1" Class="pa-4 text-center Color-Secondary">No transcription history found. Click
-                'Upload New Media' to get started!
-            </MudText>
+            <MudText>No transcripts found. Upload a new media file to begin.</MudText>
         </NoRecordsContent>
-        <LoadingContent>
-            <MudText Typo="Typo.body1" Class="pa-4">Synchronizing pipeline status clusters...</MudText>
-        </LoadingContent>
     </MudTable>
 </MudContainer>
 
@@ -91,11 +79,27 @@
     private PeriodicTimer? _periodicTimer;
     private CancellationTokenSource _cts = new();
 
+    private readonly RenderFragment _loadingContent = @<MudSkeleton/>;
+
+    private readonly RenderFragment _loadingContentBody =
+        @<text>
+             @for (int r = 0; r < 8; r++) // rows
+             {
+                 <MudTr>
+                     @for (int c = 0; c < 5; c++) // columns
+                     {
+                         <MudTd>
+                             <MudSkeleton/>
+                         </MudTd>
+                     }
+                 </MudTr>
+             }
+    </text>;
+
     protected override async Task OnInitializedAsync()
     {
         await LoadDataAsync();
         _isLoading = false;
-
         _periodicTimer = new PeriodicTimer(TimeSpan.FromSeconds(4));
         _ = RunPollingLoopAsync();
     }
@@ -118,11 +122,11 @@
         {
             while (await _periodicTimer!.WaitForNextTickAsync(_cts.Token))
             {
-                if (!_transcripts.Any(x => x.Status
-                        is TranscriptStatus.Pending or TranscriptStatus.Processing))
+                if (!_transcripts.Any(x => x.Status is TranscriptStatus.Pending or TranscriptStatus.Processing))
                 {
                     continue;
                 }
+
                 await LoadDataAsync();
                 await InvokeAsync(StateHasChanged);
             }
@@ -144,23 +148,20 @@
     private string GetStatusIcon(TranscriptStatus status) => status switch
     {
         TranscriptStatus.Pending => Icons.Material.Filled.HourglassEmpty,
-        TranscriptStatus.Processing => Icons.Material.Filled.Sync,
+        TranscriptStatus.Processing => Icons.Material.Filled.Autorenew,
         TranscriptStatus.Completed => Icons.Material.Filled.CheckCircle,
-        TranscriptStatus.Failed => Icons.Material.Filled.Error,
+        TranscriptStatus.Failed => Icons.Material.Filled.ErrorOutline,
         _ => string.Empty
     };
 
-    private void ViewDetails(Guid id)
-    {
-        NavigationManager.NavigateTo($"/transcripts/{id}");
-    }
+    private void ViewDetails(Guid id) => NavigationManager.NavigateTo($"/transcripts/{id}");
 
     private async Task DeleteTranscript(Guid id)
     {
         var success = await TranscriptService.DeleteTranscriptAsync(id, _cts.Token);
         if (success)
         {
-            Snackbar.Add("Transcript successfully unmapped from database.", Severity.Success);
+            Snackbar.Add("Transcript successfully unmapped.", Severity.Success);
             await LoadDataAsync();
         }
         else

@@ -56,7 +56,11 @@ builder.Services.AddHostedService<TranscriptProcessingWorker>();
 builder.Services.Configure<FormOptions>(options => { options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024; });
 
 // Kestrel server request limits (Set to 2 GB)
-builder.WebHost.ConfigureKestrel(options => { options.Limits.MaxRequestBodySize = 2L * 1024 * 1024 * 1024; });
+builder.WebHost.ConfigureKestrel(options =>
+{
+    if (builder.Environment.IsDevelopment()) options.ListenAnyIP(8080);
+    options.Limits.MaxRequestBodySize = 2L * 1024 * 1024 * 1024;
+});
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();

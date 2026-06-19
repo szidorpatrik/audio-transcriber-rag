@@ -1,116 +1,89 @@
 @page "/transcripts/new"
-
 @inject IClientTranscriptService TranscriptService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 
-<PageTitle>Ingest Media Asset</PageTitle>
+<PageTitle>Create Transcript</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6">
-    <MudCard Elevation="3" Class="pa-4 rounded-lg">
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-6">
+    <MudCard Elevation="2">
         <MudCardHeader>
             <CardHeaderContent>
-                <MudText Typo="Typo.h5"><b>Ingest New Media Track</b></MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">Upload audio or video files to generate context-parsed semantic transcripts.</MudText>
+                <MudText Typo="Typo.h5">Create a new transcript</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Upload an audio or video file to create a transcription.
+                </MudText>
             </CardHeaderContent>
         </MudCardHeader>
         <MudCardContent>
-            <EditForm Model="@_request" OnValidSubmit="HandleFormSubmission">
-                <DataAnnotationsValidator />
-                
-                <MudStack Spacing="4">
-                    <MudTextField @bind-Value="_request.Title" 
-                                  Label="Transcript Project Title" 
-                                  Variant="Variant.Outlined"
-                                  Required="true" 
-                                  RequiredError="A distinct title reference is required."
-                                  Placeholder="e.g., Q3 Financial Status Sync" />
+            <MudTextField @bind-Value="_request.Title" Label="Title" Variant="Variant.Outlined" Class="mb-6"
+                          Required="true"/>
 
-                    <MudSelect @bind-Value="_request.Language" 
-                               Label="Primary Spoken Language Mode" 
-                               Variant="Variant.Outlined" 
-                               AnchorOrigin="Origin.BottomCenter">
-                        <MudSelectItem Value="Language.Auto">Automatic Whisper Language Detection</MudSelectItem>
-                        <MudSelectItem Value="Language.En">English (en)</MudSelectItem>
-                        <MudSelectItem Value="Language.Hu">Hungarian (hu)</MudSelectItem>
-                        <MudSelectItem Value="Language.De">German (de)</MudSelectItem>
-                        <MudSelectItem Value="Language.Ru">Russian (ru)</MudSelectItem>
-                        <MudSelectItem Value="Language.Ja">Japanese (ja)</MudSelectItem>
-                    </MudSelect>
+            <MudSelect T="Language" @bind-Value="_request.Language" Label="Source Language" Variant="Variant.Outlined"
+                       Class="mb-6">
+                @foreach (var lang in Enum.GetValues<Language>())
+                {
+                    <MudSelectItem Value="@lang">@GetLanguage(lang)</MudSelectItem>
+                }
+            </MudSelect>
 
-                    <MudText Typo="Typo.subtitle2" Class="mb-n1">Target Media Asset Source</MudText>
-                    
-                    <InputFile id="mediaFileInput" OnChange="AssignTargetFile" accept=".wav,.mp3,.opus,.mp4,.mkv,.m4a" style="display:none;" />
-                    <MudButton HtmlTag="label"
-                               for="mediaFileInput"
-                               Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               Size="Size.Large"
-                               FullWidth="true"
-                               StartIcon="@Icons.Material.Filled.CloudUpload"
-                               Style="border-style: dashed; border-width: 2px; height: 120px; cursor: pointer; display: flex; align-items: center; justify-content: center;"
-                               Disabled="_isSubmitting">
-                        @(_selectedFile == null ? "Click to Browse Audio/Video Track Here" : $"Target File: {_selectedFile.Name} ({GetReadableFileSize(_selectedFile.Size)})")
-                    </MudButton>
+            <MudFileUpload T="IBrowserFile"
+                           bind-Files="_selectedFile"
+                           FilesChanged="AssignTargetFile"
+                           Accept="audio/*,video/*"
+                           DragAndDrop="true">
+                <SelectedTemplate />
+            </MudFileUpload>
 
-                    @if (_selectedFile != null)
-                    {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd" Class="mt-2">
-                            <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Clear" OnClick="ClearFileSelection" Size="Size.Small">
-                                Clear File
-                            </MudButton>
-                        </MudStack>
-                    }
-
-                    <MudCardActions Class="px-0 pt-4">
-                        <MudButton ButtonType="ButtonType.Button" 
-                                   Variant="Variant.Text" 
-                                   Color="Color.Default" 
-                                   Href="transcripts" 
-                                   Class="mr-2"
-                                   Disabled="_isSubmitting">
-                            Cancel
-                        </MudButton>
-                        <MudSpacer />
-                        <MudButton ButtonType="ButtonType.Submit" 
-                                   Variant="Variant.Filled" 
-                                   Color="Color.Primary" 
-                                   Size="Size.Large"
-                                   Disabled="@(_isSubmitting || _selectedFile == null)"
-                                   StartIcon="@(_isSubmitting ? null : Icons.Material.Filled.PlayCircleFilled)">
-                            @if (_isSubmitting)
-                            {
-                                <MudProgressCircular Size="Size.Small" Color="Color.Inherit" Class="mr-2" />
-                                <MudText>Streaming Asset to Cluster...</MudText>
-                            }
-                            else
-                            {
-                                <MudText>Start Asynchronous Pipeline</MudText>
-                            }
-                        </MudButton>
-                    </MudCardActions>
-                </MudStack>
-            </EditForm>
+            @if (_selectedFile is not null)
+            {
+                <MudPaper Elevation="0" Class="pa-3 mt-4 mud-background-gray rounded">
+                    <MudStack Row="true" AlignItems="AlignItems.Center">
+                        <MudIcon Icon="@Icons.Material.Filled.AudioFile" Color="Color.Primary"/>
+                        <MudText Typo="Typo.body2" Class="flex-grow-1">@_selectedFile.Name</MudText>
+                        <MudChip T="string" Size="Size.Small"
+                                 Color="Color.Info">
+                            @GetReadableFileSize(_selectedFile.Size)
+                        </MudChip>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error"
+                                       OnClick="ClearFileSelection"/>
+                    </MudStack>
+                </MudPaper>
+            }
         </MudCardContent>
+        <MudCardActions Class="pa-4">
+            <MudSpacer/>
+            <MudButton Variant="Variant.Filled" Color="Color.Success"
+                       Disabled="@(_selectedFile == null || _isSubmitting)" OnClick="HandleFormSubmission">
+                @if (_isSubmitting)
+                {
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"/>
+                    <MudText Class="ms-2">Processing</MudText>
+                }
+                else
+                {
+                    <MudText>Start</MudText>
+                }
+            </MudButton>
+        </MudCardActions>
     </MudCard>
 </MudContainer>
 
-@code 
-{
+
+@code {
     private TranscriptCreateRequestForm _request = new();
     private IBrowserFile? _selectedFile;
     private bool _isSubmitting;
 
-    private void AssignTargetFile(InputFileChangeEventArgs e)
+    private void AssignTargetFile(IBrowserFile? file)
     {
-        _selectedFile = e.File;
-        Snackbar.Add($"Media track '{_selectedFile.Name}' staged for streaming.", Severity.Info);
+        if (file == null) return;
+
+        _selectedFile = file;
+        Snackbar.Add($"Staged file: {_selectedFile.Name}", Severity.Info);
     }
 
-    private void ClearFileSelection()
-    {
-        _selectedFile = null;
-    }
+    private void ClearFileSelection() => _selectedFile = null;
 
     private async Task HandleFormSubmission()
     {
@@ -120,13 +93,12 @@
         try
         {
             var response = await TranscriptService.CreateTranscriptAsync(_request.Title, _request.Language, _selectedFile, CancellationToken.None);
-            var responseIdString = response.Id.ToString();
-            Snackbar.Add($"Job successfully mapped to processing channel reference ID: {responseIdString}", Severity.Success);
+            Snackbar.Add($"Job mapped under reference ID: {response.Id}", Severity.Success);
             NavigationManager.NavigateTo("transcripts");
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Critical ingestion loop fault thrown: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Ingestion pipeline fault: {ex.Message}", Severity.Error);
         }
         finally
         {
@@ -134,7 +106,7 @@
         }
     }
 
-    private string GetReadableFileSize(long bytes)
+    private static string GetReadableFileSize(long bytes)
     {
         string[] suffixes = { "B", "KB", "MB", "GB" };
         int counter = 0;
@@ -144,6 +116,7 @@
             number /= 1024;
             counter++;
         }
+
         return $"{number:F1} {suffixes[counter]}";
     }
 
@@ -152,4 +125,19 @@
         public string Title { get; set; } = string.Empty;
         public Language Language { get; set; } = Language.Auto;
     }
+
+    private static string GetLanguage(Language language)
+    {
+        return language switch
+        {
+            Language.Auto => "Auto",
+            Language.Hu => "Hungarian",
+            Language.En => "English",
+            Language.De => "German",
+            Language.Ru => "Russian",
+            Language.Ja => "Japanese",
+            _ => language.ToString()
+        };
+    }
+
 }
