@@ -8,9 +8,8 @@
 <PageTitle>Transcripts</PageTitle>
 
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
-    <MudTable @ref="_table"
-              Items="@_transcripts"
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudTable Items="@_transcripts"
               Loading="@_isLoading"
               LoadingContent="_loadingContent"
               LoadingContentBody="_loadingContentBody"
@@ -23,11 +22,16 @@
               Elevation="2"
               Class="mt-4">
         <ToolBarContent>
-            <MudText Typo="Typo.h6">Transcripts</MudText>
-            <MudSpacer/>
-            <MudTextField @bind-Value="_searchString" Placeholder="Search" Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
-                          Class="mt-0"></MudTextField>
+            <MudGrid>
+                <MudItem xs="5" md="7" xl="8">
+                    <MudText Typo="Typo.h5">Transcripts</MudText>
+                </MudItem>
+                <MudItem xs="7" md="5" xl="4">
+                    <MudTextField @bind-Value="_searchString" Placeholder="Search" Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                                  Class="mt-0 fs-2" AutoFocus="true" Clearable="true" DebounceInterval="250"/>
+                </MudItem>
+            </MudGrid>
         </ToolBarContent>
         <HeaderContent>
             <MudTh>
@@ -50,7 +54,11 @@
             <MudTh Style="text-align: right;">Actions</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Title">@context.Title</MudTd>
+            <MudTd DataLabel="Title"
+                   @onclick="@(() => ViewDetails(context.Id))"
+                   Style="cursor: pointer">
+                @context.Title
+            </MudTd>
             <MudTd DataLabel="File">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.FileName.ToString()[..8]...</MudText>
             </MudTd>
@@ -67,8 +75,14 @@
             <MudTd DataLabel="Actions">
                 <div class="d-flex justify-end">
                     <MudTooltip Text="View Insights">
-                        <MudIconButton Icon="@Icons.Material.Filled.AutoAwesome" Color="Color.Primary"
+                        <MudIconButton Icon="@Icons.Material.Filled.RemoveRedEye" Color="Color.Primary"
                                        OnClick="@(() => ViewDetails(context.Id))"/>
+                    </MudTooltip>
+                    <MudTooltip Text="Download Media File">
+                        <MudIconButton OnClick="@(() => DownloadTranscriptFile(context.Id))"
+                                       Icon="@Icons.Material.Filled.Download"
+                                       Color="Color.Tertiary"
+                        />
                     </MudTooltip>
                     <MudTooltip Text="Delete">
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
@@ -87,7 +101,6 @@
     private IEnumerable<TranscriptItemResponse> _transcripts = [];
     private bool _isLoading = true;
 
-    private MudTable<TranscriptItemResponse> _table;
     private PeriodicTimer? _periodicTimer;
     private string _searchString = null!;
     private CancellationTokenSource _cts = new();
@@ -96,10 +109,10 @@
 
     private readonly RenderFragment _loadingContentBody =
         @<text>
-             @for (int r = 0; r < 8; r++) // rows
+             @for (var r = 0; r < 8; r++) // rows
              {
                  <MudTr>
-                     @for (int c = 0; c < 5; c++) // columns
+                     @for (var c = 0; c < 5; c++) // columns
                      {
                          <MudTd>
                              <MudSkeleton/>
@@ -144,8 +157,9 @@
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception)
         {
+            // ignored
         }
     }
 
@@ -168,6 +182,12 @@
     };
 
     private void ViewDetails(Guid id) => NavigationManager.NavigateTo($"/transcripts/{id}");
+
+    private async Task DownloadTranscriptFile(Guid id)
+    {
+        Snackbar.Add("Downloading media file.", Severity.Info);
+        await TranscriptService.DownloadTranscriptFileAsync(id);
+    }
 
     private async Task DeleteTranscript(Guid id)
     {

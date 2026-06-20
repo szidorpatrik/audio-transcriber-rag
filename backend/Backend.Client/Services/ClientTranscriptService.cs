@@ -1,10 +1,11 @@
 using System.Net.Http.Json;
 using Backend.Client.DTOs;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 
 namespace Backend.Client.Services;
 
-public sealed class ClientTranscriptService(HttpClient http) : IClientTranscriptService
+public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js) : IClientTranscriptService
 {
     public async Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default)
     {
@@ -41,13 +42,28 @@ public sealed class ClientTranscriptService(HttpClient http) : IClientTranscript
         var response = await http.DeleteAsync($"api/v1/transcripts/{id}", ct);
         return response.IsSuccessStatusCode;
     }
-    
+
     public async Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, CancellationToken ct = default)
     {
         var response = await http.PostAsJsonAsync($"api/v1/transcripts/{id}/chat", request, ct);
         response.EnsureSuccessStatusCode();
-    
+
         var result = await response.Content.ReadFromJsonAsync<ChatResponse>(ct);
         return result ?? new ChatResponse { Answer = "An empty payload sequence returned from server." };
+    }
+
+    public async Task DownloadTranscriptFileAsync(Guid id, CancellationToken ct = default)
+    {
+        // Points directly to the specific transcript ID endpoint route
+        var downloadUrl = $"api/v1/transcripts/{id}/download";
+
+        // Triggers the browser's download manager to intercept the streamed file and apply the server's filename header
+        await js.InvokeVoidAsync("eval", ct, $"""
+                                                  const a = document.createElement('a');
+                                                  a.href = '{downloadUrl}';
+                                                  document.body.appendChild(a);
+                                                  a.click();
+                                                  document.body.removeChild(a);
+                                              """);
     }
 }

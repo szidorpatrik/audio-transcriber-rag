@@ -5,7 +5,7 @@ using Backend.DTOs;
 namespace Backend.Mappers;
 
 public static class BulletPointMappers
-{
+{ 
     public static BulletPoint ToEntity(this BulletPointCreateRequest request)
     {
         return new BulletPoint

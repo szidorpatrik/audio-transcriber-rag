@@ -9,21 +9,22 @@ namespace Backend.Services;
 
 public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) : ITranscriptService
 {
+    private readonly string _uploadsDir = Environment.GetEnvironmentVariable("UPLOADS_DIR_NAME") ?? "UploadsDev";
+
     public async Task<TranscriptResponse> CreateTranscriptAsync(TranscriptCreateRequest request,
         CancellationToken ct = default)
     {
         // 1. Uploads folder
-        var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
-        if (!Directory.Exists(uploadDir))
+        if (!Directory.Exists(_uploadsDir))
         {
-            Directory.CreateDirectory(uploadDir);
+            Directory.CreateDirectory(_uploadsDir);
         }
 
         // 2. Secure filename
         var uniqueId = Guid.NewGuid().ToString();
         var extension = Path.GetExtension(request.File.FileName);
         var secureFileName = $"{uniqueId}{extension}";
-        var destinationPath = Path.Combine(uploadDir, secureFileName);
+        var destinationPath = Path.Combine(_uploadsDir, secureFileName);
 
         // 3. Copy file to uploads folder via stream
         await using (var stream = new FileStream(destinationPath, FileMode.Create))
@@ -152,5 +153,35 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
         var answerText = await llmEngine.SendChatRequestAsync(systemPrompt, userPrompt, ct);
 
         return new ChatResponse { Answer = answerText };
+    }
+
+    public async Task<(Stream Stream, string DownloadName)?> GetTranscriptFileForDownloadAsync(Guid id,
+        CancellationToken ct = default)
+    {
+        // 1. Fetch the target transcript
+        var transcript = await db.Transcripts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct);
+
+        if (transcript is null) return null;
+
+        // 2. Physical path on disk
+        var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), _uploadsDir);
+        var filePath = Path.Combine(uploadDir, transcript.FileName);
+
+        if (!File.Exists(filePath)) return null;
+
+        // 3. Sanitize the user-defined Title to make it safe for file systems
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var sanitizedTitle = string.Concat(transcript.Title.Split(invalidChars)).Trim();
+
+        // 4. Preserve the original file extension
+        var extension = Path.GetExtension(transcript.FileName);
+        var targetDownloadName = $"{sanitizedTitle}{extension}";
+
+        // 5. Open the stream in read-only mode
+        Stream fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        return (fileStream, targetDownloadName);
     }
 }

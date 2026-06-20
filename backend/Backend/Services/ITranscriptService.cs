@@ -14,4 +14,5 @@ public interface ITranscriptService
 
     Task<bool> DeleteTranscriptAsync(Guid id, CancellationToken ct = default);
     Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, ILlmEngine llmEngine, CancellationToken ct);
+    Task<(Stream Stream, string DownloadName)?> GetTranscriptFileForDownloadAsync(Guid id, CancellationToken ct = default);
 }
