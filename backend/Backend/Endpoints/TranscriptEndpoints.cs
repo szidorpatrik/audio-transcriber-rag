@@ -1,6 +1,7 @@
 using Backend.Client.DTOs;
 using Backend.DTOs;
 using Backend.Filters;
+using Backend.Helpers;
 using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
 using Pgvector.EntityFrameworkCore;
@@ -64,12 +65,15 @@ public static class TranscriptEndpoints
         return Results.Ok(response);
     }
 
-    public static async Task<IResult> GetTranscriptById(Guid id, ITranscriptService transcriptService,
+    public static async Task<IResult> GetTranscriptById(
+        Guid id,
+        ITranscriptService transcriptService,
         CancellationToken ct)
     {
         var response = await transcriptService.GetTranscriptByIdAsync(id, ct);
+
         return response is null
-            ? Results.NotFound(new { Message = "Transcript not found." })
+            ? ApiErrors.NotFound("Transcript not found.")
             : Results.Ok(response);
     }
 
@@ -86,7 +90,7 @@ public static class TranscriptEndpoints
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating transcript");
+            return ApiErrors.ServerError(ex.Message, "Error creating transcript");
         }
     }
 
@@ -99,29 +103,32 @@ public static class TranscriptEndpoints
         try
         {
             var response = await transcriptService.UpdateTranscriptAsync(id, request, ct);
+
             return response is null
-                ? Results.NotFound(new { Message = "Transcript not found." })
+                ? ApiErrors.NotFound("Transcript not found.")
                 : Results.Ok(response);
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error updating transcript.");
+            return ApiErrors.ServerError(ex.Message, "Error updating transcript");
         }
     }
 
-    public static async Task<IResult> DeleteTranscript(Guid id, ITranscriptService transcriptService,
+    public static async Task<IResult> DeleteTranscript(
+        Guid id,
+        ITranscriptService transcriptService,
         CancellationToken ct)
     {
         try
         {
             var succeeded = await transcriptService.DeleteTranscriptAsync(id, ct);
             return !succeeded
-                ? Results.NotFound(new { Message = "Transcript not found." })
+                ? ApiErrors.NotFound("Transcript not found.")
                 : Results.NoContent();
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error deleting transcript.");
+            return ApiErrors.ServerError(ex.Message, "Error deleting transcript");
         }
     }
 
@@ -136,7 +143,7 @@ public static class TranscriptEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Question))
             {
-                return Results.BadRequest("Question block parameter cannot be empty.");
+                return ApiErrors.BadRequest("Question block parameter cannot be empty.");
             }
 
             var response = await transcriptService.ChatTranscriptAsync(id, request, llmEngine, ct);
@@ -144,11 +151,11 @@ public static class TranscriptEndpoints
         }
         catch (KeyNotFoundException ex)
         {
-            return Results.NotFound(new { Message = ex.Message });
+            return ApiErrors.NotFound(ex.Message);
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error querying RAG knowledge base");
+            return ApiErrors.ServerError(ex.Message, "Error querying RAG knowledge base");
         }
     }
 
@@ -157,15 +164,11 @@ public static class TranscriptEndpoints
         ITranscriptService transcriptService,
         CancellationToken ct)
     {
-        var fileResult = await transcriptService
-            .GetTranscriptFileForDownloadAsync(id, ct);
+        var fileResult = await transcriptService.GetTranscriptFileForDownloadAsync(id, ct);
 
         if (fileResult is null)
         {
-            return Results.NotFound(new
-            {
-                Message = "The requested media asset file does not exist."
-            });
+            return ApiErrors.NotFound("The requested media asset file does not exist.");
         }
 
         return Results.Ok(new DownloadInfoResponse(

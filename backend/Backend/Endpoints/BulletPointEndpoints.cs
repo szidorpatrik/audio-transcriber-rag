@@ -1,6 +1,7 @@
 using Backend.Client.DTOs;
 using Backend.DTOs;
 using Backend.Filters;
+using Backend.Helpers;
 using Backend.Services;
 
 namespace Backend.Endpoints;
@@ -46,12 +47,14 @@ public static class BulletPointEndpoints
         return Results.Ok(response);
     }
 
-    public static async Task<IResult> GetBulletPointById(Guid id, IBulletPointService bulletPointService,
+    public static async Task<IResult> GetBulletPointById(
+        Guid id,
+        IBulletPointService bulletPointService,
         CancellationToken ct)
     {
         var response = await bulletPointService.GetBulletPointByIdAsync(id, ct);
         return response is null
-            ? Results.NotFound(new { Message = "Bullet point not found." })
+            ? ApiErrors.NotFound("Bullet point not found.")
             : Results.Ok(response);
     }
 
@@ -63,11 +66,12 @@ public static class BulletPointEndpoints
         try
         {
             var response = await bulletPointService.CreateBulletPointAsync(request, ct);
+
             return Results.Created($"/bulletpoints/{response.Id}", response);
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error creating bullet point.");
+            return ApiErrors.ServerError(ex.Message, "Error creating bullet point");
         }
     }
 
@@ -81,28 +85,30 @@ public static class BulletPointEndpoints
         {
             var response = await bulletPointService.UpdateBulletPointAsync(id, request, ct);
             return response is null
-                ? Results.NotFound(new { Message = "Bullet point not found." })
+                ? ApiErrors.NotFound("Bullet point not found.")
                 : Results.Ok(response);
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error updating bullet point.");
+            return ApiErrors.ServerError(ex.Message, "Error updating bullet point");
         }
     }
 
-    public static async Task<IResult> DeleteBulletPoint(Guid id, IBulletPointService bulletPointService,
+    public static async Task<IResult> DeleteBulletPoint(
+        Guid id,
+        IBulletPointService bulletPointService,
         CancellationToken ct)
     {
         try
         {
             var succeeded = await bulletPointService.DeleteBulletPointAsync(id, ct);
             return !succeeded
-                ? Results.NotFound(new { Message = "Bullet point not found." })
+                ? ApiErrors.NotFound("Bullet point not found.")
                 : Results.NoContent();
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error deleting bullet point.");
+            return ApiErrors.ServerError(ex.Message, "Error deleting bullet point");
         }
     }
 }
