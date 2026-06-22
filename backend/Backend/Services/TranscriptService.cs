@@ -179,6 +179,7 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
             .Where(x => x.Id == id)
             .Select(x => new
             {
+                x.Title,
                 x.FileName
             })
             .FirstOrDefaultAsync(ct);
@@ -191,9 +192,14 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
         if (!File.Exists(path))
             return null;
 
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var sanitizedTitle = string.Concat(transcript.Title.Split(invalidChars)).Trim();
+        var extension = Path.GetExtension(transcript.FileName);
+        var targetDownloadName = $"{sanitizedTitle}{extension}";
+
         return (
             Stream: File.OpenRead(path),
-            DownloadName: transcript.FileName
+            DownloadName: targetDownloadName
         );
     }
 

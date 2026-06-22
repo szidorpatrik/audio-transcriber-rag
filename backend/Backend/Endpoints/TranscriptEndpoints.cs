@@ -179,16 +179,15 @@ public static class TranscriptEndpoints
         CancellationToken ct)
     {
         var fileResult = await transcriptService.GetTranscriptFileForDownloadAsync(id, ct);
+
         if (fileResult is null)
         {
-            return Results.NotFound(new { Message = "The requested media asset file context does not exist." });
+            return ApiErrors.NotFound("The requested media asset file does not exist.");
         }
 
-        // Results.File automatically attaches the fileDownloadName parameter to the Content-Disposition header
         return Results.File(
             fileStream: fileResult.Value.Stream,
             contentType: "application/octet-stream",
-            fileDownloadName: fileResult.Value.DownloadName
-        );
+            fileDownloadName: fileResult.Value.DownloadName);
     }
 }

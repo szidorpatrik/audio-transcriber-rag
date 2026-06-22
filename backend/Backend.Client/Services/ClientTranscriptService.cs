@@ -1,11 +1,12 @@
 using System.Net.Http.Json;
 using Backend.Client.DTOs;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 
 namespace Backend.Client.Services;
 
-public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js) : IClientTranscriptService
+public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js, NavigationManager nav) : IClientTranscriptService
 {
     public async Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default)
     {
@@ -54,21 +55,18 @@ public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js) : IC
 
     public async Task<bool> DownloadTranscriptFileAsync(
         Guid id,
-        string transcriptTitle,
+        string fileName,
         CancellationToken ct = default)
     {
-        var info = await http.GetAsync(
-            $"api/v1/transcripts/{id}/download-info",
+        var response = await http.GetAsync(
+            $"api/v1/transcripts/{id}/download",
+            HttpCompletionOption.ResponseHeadersRead,
             ct);
 
-        if (!info.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
             return false;
 
-        await js.InvokeVoidAsync(
-            "downloadFile",
-            ct,
-            transcriptTitle,
-            "_blank");
+        nav.NavigateTo($"api/v1/transcripts/{id}/download", forceLoad: true);
 
         return true;
     }

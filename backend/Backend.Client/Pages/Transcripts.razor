@@ -210,10 +210,10 @@
     {
         var success = await TranscriptService.DownloadTranscriptFileAsync(id, title);
 
-        if (!success)
-        {
-            Snackbar.Add("The media file is no longer available.", Severity.Error);
-        }
+        if (success)
+            Snackbar.Add("Download started.", Severity.Success);
+        else
+            Snackbar.Add("File not available.", Severity.Error);
     }
 
     public void Dispose()
