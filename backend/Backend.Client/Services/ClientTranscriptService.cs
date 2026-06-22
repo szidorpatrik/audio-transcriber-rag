@@ -52,18 +52,24 @@ public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js) : IC
         return result ?? new ChatResponse { Answer = "An empty payload sequence returned from server." };
     }
 
-    public async Task DownloadTranscriptFileAsync(Guid id, CancellationToken ct = default)
+    public async Task<bool> DownloadTranscriptFileAsync(
+        Guid id,
+        string transcriptTitle,
+        CancellationToken ct = default)
     {
-        // Points directly to the specific transcript ID endpoint route
-        var downloadUrl = $"api/v1/transcripts/{id}/download";
+        var info = await http.GetAsync(
+            $"api/v1/transcripts/{id}/download-info",
+            ct);
 
-        // Triggers the browser's download manager to intercept the streamed file and apply the server's filename header
-        await js.InvokeVoidAsync("eval", ct, $"""
-                                                  const a = document.createElement('a');
-                                                  a.href = '{downloadUrl}';
-                                                  document.body.appendChild(a);
-                                                  a.click();
-                                                  document.body.removeChild(a);
-                                              """);
+        if (!info.IsSuccessStatusCode)
+            return false;
+
+        await js.InvokeVoidAsync(
+            "downloadFile",
+            ct,
+            transcriptTitle,
+            "_blank");
+
+        return true;
     }
 }

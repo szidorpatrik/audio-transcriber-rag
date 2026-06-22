@@ -14,5 +14,5 @@ public interface IClientTranscriptService
     Task<bool> DeleteTranscriptAsync(Guid id, CancellationToken ct = default);
 
     Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, CancellationToken ct = default);
-    Task DownloadTranscriptFileAsync(Guid id, CancellationToken ct = default);
+    Task<bool> DownloadTranscriptFileAsync(Guid id, string title, CancellationToken ct = default);
 }

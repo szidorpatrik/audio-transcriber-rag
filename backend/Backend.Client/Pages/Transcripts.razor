@@ -7,6 +7,7 @@
 
 <PageTitle>Transcripts</PageTitle>
 
+<MudText Typo="Typo.h5">Transcripts</MudText>
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudTable Items="@_transcripts"
@@ -23,9 +24,6 @@
               Class="mt-4">
         <ToolBarContent>
             <MudGrid>
-                <MudItem xs="5" md="7" xl="8">
-                    <MudText Typo="Typo.h5">Transcripts</MudText>
-                </MudItem>
                 <MudItem xs="7" md="5" xl="4">
                     <MudTextField @bind-Value="_searchString" Placeholder="Search" Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
@@ -79,7 +77,7 @@
                                        OnClick="@(() => ViewDetails(context.Id))"/>
                     </MudTooltip>
                     <MudTooltip Text="Download Media File">
-                        <MudIconButton OnClick="@(() => DownloadTranscriptFile(context.Id))"
+                        <MudIconButton OnClick="@(() => DownloadTranscriptFile(context.Id, context.Title))"
                                        Icon="@Icons.Material.Filled.Download"
                                        Color="Color.Tertiary"
                         />
@@ -183,12 +181,6 @@
 
     private void ViewDetails(Guid id) => NavigationManager.NavigateTo($"/transcripts/{id}");
 
-    private async Task DownloadTranscriptFile(Guid id)
-    {
-        Snackbar.Add("Downloading media file.", Severity.Info);
-        await TranscriptService.DownloadTranscriptFileAsync(id);
-    }
-
     private async Task DeleteTranscript(Guid id)
     {
         var success = await TranscriptService.DeleteTranscriptAsync(id, _cts.Token);
@@ -212,6 +204,16 @@
         if (item.Title.Contains(searchString, StringComparison.OrdinalIgnoreCase))
             return true;
         return item.Description.Contains(searchString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task DownloadTranscriptFile(Guid id, string title)
+    {
+        var success = await TranscriptService.DownloadTranscriptFileAsync(id, title);
+
+        if (!success)
+        {
+            Snackbar.Add("The media file is no longer available.", Severity.Error);
+        }
     }
 
     public void Dispose()

@@ -50,7 +50,11 @@ public static class TranscriptEndpoints
             .WithTags("Transcripts")
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .ProducesProblem(StatusCodes.Status404NotFound);
-        
+
+        group.MapGet("/{id:guid}/download-info", GetDownloadInfo)
+            .Produces<DownloadInfoResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
     }
 
@@ -147,7 +151,28 @@ public static class TranscriptEndpoints
             return Results.Problem(detail: ex.Message, statusCode: 500, title: "Error querying RAG knowledge base");
         }
     }
-    
+
+    public static async Task<IResult> GetDownloadInfo(
+        Guid id,
+        ITranscriptService transcriptService,
+        CancellationToken ct)
+    {
+        var fileResult = await transcriptService
+            .GetTranscriptFileForDownloadAsync(id, ct);
+
+        if (fileResult is null)
+        {
+            return Results.NotFound(new
+            {
+                Message = "The requested media asset file does not exist."
+            });
+        }
+
+        return Results.Ok(new DownloadInfoResponse(
+            Exists: true,
+            FileName: fileResult.Value.DownloadName));
+    }
+
     public static async Task<IResult> DownloadFile(
         Guid id,
         ITranscriptService transcriptService,
