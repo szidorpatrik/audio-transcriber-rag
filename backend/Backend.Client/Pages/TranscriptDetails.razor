@@ -8,6 +8,34 @@
 
     @switch (_transcript?.Status)
     {
+        case TranscriptStatus.Failed:
+            <MudPaper Class="pa-8 rounded">
+                <MudStack AlignItems="AlignItems.Center" Spacing="3">
+
+                    <MudIcon Icon="@Icons.Material.Filled.ErrorOutline"
+                             Size="Size.Large"
+                             Color="Color.Error"/>
+
+                    <MudText Typo="Typo.h5">
+                        Processing failed
+                    </MudText>
+
+                    <MudText Typo="Typo.body1"
+                             Class="mud-text-secondary text-center">
+
+                        The transcript could not be generated from this media file.
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Class="mud-text-secondary text-center">
+
+                        The file may be corrupted, unsupported, or the processing
+                        pipeline encountered an unexpected error.
+                    </MudText>
+
+                </MudStack>
+            </MudPaper>
+            break;
         case TranscriptStatus.Completed:
             <MudPaper Class="rounded">
                 <MudTabs Centered="true" MinimumTabWidth="20px" Border="true" Rounded="true">
@@ -29,7 +57,7 @@
                                 <MudText Typo="Typo.body1"
                                          Class="mb-6 mud-text-secondary">@_transcript.Description</MudText>
 
-                                
+
                                 <MudText Typo="Typo.h6" Class="mb-2">Summary</MudText>
                                 <MudText Typo="Typo.body1"
                                          Class="mb-6 mud-text-secondary">@_transcript.Summary</MudText>
@@ -162,34 +190,6 @@
                     <MudProgressCircular Indeterminate="true"
                                          Color="Color.Primary"
                                          Size="Size.Large"/>
-
-                </MudStack>
-            </MudPaper>
-            break;
-        case TranscriptStatus.Failed:
-            <MudPaper Class="pa-8 rounded">
-                <MudStack AlignItems="AlignItems.Center" Spacing="3">
-
-                    <MudIcon Icon="@Icons.Material.Filled.ErrorOutline"
-                             Size="Size.Large"
-                             Color="Color.Error"/>
-
-                    <MudText Typo="Typo.h5">
-                        Processing failed
-                    </MudText>
-
-                    <MudText Typo="Typo.body1"
-                             Class="mud-text-secondary text-center">
-
-                        The transcript could not be generated from this media file.
-                    </MudText>
-
-                    <MudText Typo="Typo.body2"
-                             Class="mud-text-secondary text-center">
-
-                        The file may be corrupted, unsupported, or the processing
-                        pipeline encountered an unexpected error.
-                    </MudText>
 
                 </MudStack>
             </MudPaper>

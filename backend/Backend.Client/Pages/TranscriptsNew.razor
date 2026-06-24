@@ -16,14 +16,13 @@
             </CardHeaderContent>
         </MudCardHeader>
         <MudCardContent>
-            <MudTextField @bind-Value="_request.Title" Label="Title" Variant="Variant.Outlined" Class="mb-6"
-                          Required="true"/>
+            <MudTextField @bind-Value="_request.Title" Label="Title" Variant="Variant.Outlined" Class="mb-6"/>
 
             <MudSelect T="Language" @bind-Value="_request.Language" Label="Source Language" Variant="Variant.Outlined"
                        Class="mb-6">
                 @foreach (var lang in Enum.GetValues<Language>())
                 {
-                    <MudSelectItem Value="@lang">@GetLanguage(lang)</MudSelectItem>
+                    <MudSelectItem Value="@lang">@Utils.GetLanguage(lang)</MudSelectItem>
                 }
             </MudSelect>
 
@@ -32,7 +31,7 @@
                            FilesChanged="AssignTargetFile"
                            Accept="audio/*,video/*"
                            DragAndDrop="true">
-                <SelectedTemplate />
+                <SelectedTemplate/>
             </MudFileUpload>
 
             @if (_selectedFile is not null)
@@ -78,9 +77,8 @@
     private void AssignTargetFile(IBrowserFile? file)
     {
         if (file == null) return;
-
+        if (string.IsNullOrWhiteSpace(_request.Title)) _request.Title = file.Name;
         _selectedFile = file;
-        Snackbar.Add($"Staged file: {_selectedFile.Name}", Severity.Info);
     }
 
     private void ClearFileSelection() => _selectedFile = null;
@@ -92,8 +90,7 @@
 
         try
         {
-            var response = await TranscriptService.CreateTranscriptAsync(_request.Title, _request.Language, _selectedFile, CancellationToken.None);
-            Snackbar.Add($"Job mapped under reference ID: {response.Id}", Severity.Success);
+            await TranscriptService.CreateTranscriptAsync(_request.Title, _request.Language, _selectedFile, CancellationToken.None);
             NavigationManager.NavigateTo("transcripts");
         }
         catch (Exception ex)
@@ -109,7 +106,7 @@
     private static string GetReadableFileSize(long bytes)
     {
         string[] suffixes = { "B", "KB", "MB", "GB" };
-        int counter = 0;
+        var counter = 0;
         decimal number = bytes;
         while (Math.Round(number / 1024) >= 1)
         {
@@ -124,20 +121,6 @@
     {
         public string Title { get; set; } = string.Empty;
         public Language Language { get; set; } = Language.Auto;
-    }
-
-    private static string GetLanguage(Language language)
-    {
-        return language switch
-        {
-            Language.Auto => "Auto",
-            Language.Hu => "Hungarian",
-            Language.En => "English",
-            Language.De => "German",
-            Language.Ru => "Russian",
-            Language.Ja => "Japanese",
-            _ => language.ToString()
-        };
     }
 
 }

@@ -24,7 +24,7 @@
               Class="mt-4">
         <ToolBarContent>
             <MudGrid>
-                <MudItem xs="7" md="5" xl="4">
+                <MudItem xs="12" md="6">
                     <MudTextField @bind-Value="_searchString" Placeholder="Search" Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
                                   Class="mt-0 fs-2" AutoFocus="true" Clearable="true" DebounceInterval="250"/>
@@ -37,7 +37,6 @@
                     Title
                 </MudTableSortLabel>
             </MudTh>
-            <MudTh>File</MudTh>
             <MudTh>
                 <MudTableSortLabel SortBy="new Func<TranscriptItemResponse, object>(x => x.Status)">
                     Status
@@ -56,9 +55,6 @@
                    @onclick="@(() => ViewDetails(context.Id))"
                    Style="cursor: pointer">
                 @context.Title
-            </MudTd>
-            <MudTd DataLabel="File">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.FileName.ToString()[..8]...</MudText>
             </MudTd>
             <MudTd DataLabel="Status">
                 <MudChip T="string" Color="@GetStatusColor(context.Status)" Icon="@GetStatusIcon(context.Status)"
@@ -84,7 +80,7 @@
                     </MudTooltip>
                     <MudTooltip Text="Delete">
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
-                                       OnClick="@(() => DeleteTranscript(context.Id))"/>
+                                       OnClick="@(() => DeleteTranscript(context.Id, context.Title))"/>
                     </MudTooltip>
                 </div>
             </MudTd>
@@ -104,7 +100,6 @@
     private CancellationTokenSource _cts = new();
 
     private readonly RenderFragment _loadingContent = @<MudSkeleton/>;
-
     private readonly RenderFragment _loadingContentBody =
         @<text>
              @for (var r = 0; r < 8; r++) // rows
@@ -124,7 +119,7 @@
     {
         await LoadDataAsync();
         _isLoading = false;
-        _periodicTimer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+        _periodicTimer = new PeriodicTimer(TimeSpan.FromSeconds(3));
         _ = RunPollingLoopAsync();
     }
 
@@ -136,7 +131,7 @@
         }
         catch (Exception)
         {
-            Snackbar.Add("Failed to sync transcription pipeline records.", Severity.Error);
+            Snackbar.Add("Could not sync transcript statuses.", Severity.Error);
         }
     }
 
@@ -181,17 +176,17 @@
 
     private void ViewDetails(Guid id) => NavigationManager.NavigateTo($"/transcripts/{id}");
 
-    private async Task DeleteTranscript(Guid id)
+    private async Task DeleteTranscript(Guid id, string title)
     {
         var success = await TranscriptService.DeleteTranscriptAsync(id, _cts.Token);
         if (success)
         {
-            Snackbar.Add("Transcript successfully unmapped.", Severity.Success);
+            Snackbar.Add($"{title} was deleted.", Severity.Success);
             await LoadDataAsync();
         }
         else
         {
-            Snackbar.Add("Unable to execute transaction unmapping step.", Severity.Error);
+            Snackbar.Add($"Could not delete {title}.", Severity.Error);
         }
     }
 
