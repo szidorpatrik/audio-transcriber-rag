@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Backend.Client.Models;
 
 namespace Backend.Middlewares;
 
@@ -28,14 +29,13 @@ public class JsonExceptionMiddleware(RequestDelegate next)
             {
                 propertyName = propertyName.Replace("$.", "");
             }
-            
-            // Format exactly like standard RFC 7807 validation problems
-            var problemDetails = new
+
+            var problemDetails = new RfcProblemDetails
             {
-                type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                title = "One or more validation errors occurred.",
-                status = StatusCodes.Status400BadRequest,
-                errors = new Dictionary<string, string[]>
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                Title = "One or more validation errors occurred.",
+                Status = StatusCodes.Status400BadRequest,
+                Errors = new Dictionary<string, string[]>
                 {
                     { propertyName, [errorMessage] }
                 }

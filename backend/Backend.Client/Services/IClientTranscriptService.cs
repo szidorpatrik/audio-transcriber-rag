@@ -8,7 +8,7 @@ public interface IClientTranscriptService
     Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default);
     Task<TranscriptResponse?> GetTranscriptByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<TranscriptResponse> CreateTranscriptAsync(string title, Models.Language language, IBrowserFile file,
+    Task<bool> CreateTranscriptAsync(string title, Models.Language language, IBrowserFile file,
         CancellationToken ct = default);
 
     Task<bool> DeleteTranscriptAsync(Guid id, CancellationToken ct = default);

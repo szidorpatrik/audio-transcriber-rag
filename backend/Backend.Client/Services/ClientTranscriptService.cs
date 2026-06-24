@@ -1,41 +1,53 @@
 using System.Net.Http.Json;
 using Backend.Client.DTOs;
+using Backend.Client.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+using MudBlazor;
 
 namespace Backend.Client.Services;
 
-public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js, NavigationManager nav) : IClientTranscriptService
+public sealed class ClientTranscriptService(
+    HttpClient http,
+    NavigationManager nav,
+    ISnackbar snackbar) : IClientTranscriptService
 {
     public async Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default)
     {
-        var result = await http.GetFromJsonAsync<IEnumerable<TranscriptItemResponse>>("api/v1/transcripts", ct);
-        return result ?? [];
+        var response = await http.GetAsync("api/v1/transcripts", ct);
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<IEnumerable<TranscriptItemResponse>>(ct) ?? [];
     }
 
     public async Task<TranscriptResponse?> GetTranscriptByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await http.GetFromJsonAsync<TranscriptResponse>($"api/v1/transcripts/{id}", ct);
+        var response = await http.GetAsync($"api/v1/transcripts/{id}", ct);
+        if (!response.IsSuccessStatusCode) return null;
+
+        return await response.Content.ReadFromJsonAsync<TranscriptResponse>(ct);
     }
 
-    public async Task<TranscriptResponse> CreateTranscriptAsync(string title, Models.Language language,
-        IBrowserFile file, CancellationToken ct = default)
+    public async Task<bool> CreateTranscriptAsync(
+        string title,
+        Language language,
+        IBrowserFile file,
+        CancellationToken ct = default)
     {
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(title), "Title");
         content.Add(new StringContent(((int)language).ToString()), "Language");
 
-        // Open browser stream safely (Supports massive video allocations up to 2GB)
         var fileStream = file.OpenReadStream(maxAllowedSize: 2L * 1024 * 1024 * 1024, cancellationToken: ct);
         var streamContent = new StreamContent(fileStream);
         content.Add(streamContent, "File", file.Name);
 
         var response = await http.PostAsync("api/v1/transcripts", content, ct);
-        response.EnsureSuccessStatusCode();
 
-        var created = await response.Content.ReadFromJsonAsync<TranscriptResponse>(ct);
-        return created!;
+        if (!response.IsSuccessStatusCode) return false;
+
+        await response.Content.ReadFromJsonAsync<TranscriptResponse>(ct);
+        return true;
     }
 
     public async Task<bool> DeleteTranscriptAsync(Guid id, CancellationToken ct = default)
@@ -47,10 +59,12 @@ public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js, Navi
     public async Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, CancellationToken ct = default)
     {
         var response = await http.PostAsJsonAsync($"api/v1/transcripts/{id}/chat", request, ct);
-        response.EnsureSuccessStatusCode();
+
+        if (!response.IsSuccessStatusCode)
+            return new ChatResponse { Answer = "Failed to process the request." };
 
         var result = await response.Content.ReadFromJsonAsync<ChatResponse>(ct);
-        return result ?? new ChatResponse { Answer = "An empty payload sequence returned from server." };
+        return result ?? new ChatResponse { Answer = "Response was empty." };
     }
 
     public async Task<bool> DownloadTranscriptFileAsync(
@@ -67,7 +81,6 @@ public sealed class ClientTranscriptService(HttpClient http, IJSRuntime js, Navi
             return false;
 
         nav.NavigateTo($"api/v1/transcripts/{id}/download", forceLoad: true);
-
         return true;
     }
 }
