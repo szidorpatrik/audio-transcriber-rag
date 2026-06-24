@@ -7,11 +7,12 @@ namespace Backend.Services;
 public sealed class TranscriptProcessingWorker(
     ITranscriptQueue queue,
     IServiceProvider serviceProvider,
-    ILogger<TranscriptProcessingWorker> logger) : BackgroundService
+    ILogger<TranscriptProcessingWorker> logger,
+    AppEnvironment env) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("AI Transcript Processing Worker Loop initialized successfully.");
+        logger.LogInformation("Transcript Processing Worker initialized successfully.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -45,8 +46,7 @@ public sealed class TranscriptProcessingWorker(
                 await db.SaveChangesAsync(stoppingToken);
 
                 // Resolve target upload paths configuration
-                var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
-                var physicalPath = Path.Combine(uploadDir, transcript.FileName);
+                var physicalPath = Path.Combine(env.UploadsDirPath, transcript.FileName);
 
                 // 5. Multi-Stage Pipeline Execution Loop
                 // Stage A: Run FFmpeg to extract audio, normalize downmix channels, and chunk files
@@ -99,6 +99,10 @@ public sealed class TranscriptProcessingWorker(
 
                 await db.SaveChangesAsync(stoppingToken);
                 logger.LogInformation("Job finished processing successfully. Updated state: {Id}", transcriptId);
+            }
+            catch (OperationCanceledException)
+            {
+                logger.LogInformation("Processing Worker shutting down gracefully.");
             }
             catch (Exception ex)
             {

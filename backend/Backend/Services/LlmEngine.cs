@@ -8,24 +8,8 @@ using Pgvector;
 
 namespace Backend.Services;
 
-public sealed partial class LlmEngine : ILlmEngine
+public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env, ILogger<LlmEngine> logger) : ILlmEngine
 {
-    private readonly HttpClient _httpClient;
-    private readonly ILogger<LlmEngine> _logger;
-    private readonly string _llmUrl;
-    private readonly string _embeddingUrl;
-
-    public LlmEngine(HttpClient httpClient, IConfiguration configuration, ILogger<LlmEngine> logger)
-    {
-        _httpClient = httpClient;
-        _logger = logger;
-
-        var rawLlmUrl = configuration["LLM_URL"] ?? "http://llm:8080/v1/chat/completions";
-        _llmUrl = rawLlmUrl.Trim().Trim('"');
-
-        var rawEmbeddingUrl = configuration["EMBEDDING_URL"] ?? "http://embedding:8080/embeddings";
-        _embeddingUrl = rawEmbeddingUrl.Trim().Trim('"');
-    }
 
     public async Task<string> CleanTranscriptAsync(string rawText, CancellationToken ct = default)
     {
@@ -156,7 +140,7 @@ public sealed partial class LlmEngine : ILlmEngine
             """;
 
         var llmResult = await ExecuteChatCompletionAsync(systemPrompt, cleanText, requestJson: false, ct);
-        return CleanLlmTranscript(llmResult);
+        return llmResult;
     }
 
     public async Task<string> GenerateDescriptionAsync(string cleanText, CancellationToken ct = default)
@@ -175,7 +159,7 @@ public sealed partial class LlmEngine : ILlmEngine
             """;
 
         var llmResult = await ExecuteChatCompletionAsync(systemPrompt, cleanText, requestJson: false, ct);
-        return CleanLlmTranscript(llmResult);
+        return llmResult;
     }
 
     public async Task<List<BulletPoint>> ExtractBulletPointsAsync(string cleanText, Guid transcriptId,
@@ -213,9 +197,7 @@ public sealed partial class LlmEngine : ILlmEngine
         try
         {
             var jsonResult = await ExecuteChatCompletionAsync(systemPrompt, cleanText, requestJson: true, ct);
-            var cleanJson = CleanLlmTranscript(jsonResult);
-
-            var wrapper = JsonSerializer.Deserialize<BulletPointJsonWrapper>(cleanJson, new JsonSerializerOptions
+            var wrapper = JsonSerializer.Deserialize<BulletPointJsonWrapper>(jsonResult, new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true
             });
@@ -235,7 +217,7 @@ public sealed partial class LlmEngine : ILlmEngine
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to parse structured JSON bullet points matching your schema constraints.");
+            logger.LogError(ex, "Failed to parse structured JSON bullet points matching your schema constraints.");
         }
 
         return bulletPoints;
@@ -244,7 +226,7 @@ public sealed partial class LlmEngine : ILlmEngine
     private async Task<string> ExecuteChatCompletionAsync(string systemPrompt, string userPrompt, bool requestJson,
         CancellationToken ct)
     {
-        _logger.LogInformation("Dispatching prompt block execution context to target inference server: {Url}", _llmUrl);
+        logger.LogInformation("Dispatching prompt block execution context to target inference server: {Url}", env.LlmUrl);
 
         var payload = new ChatCompletionRequest
         {
@@ -262,12 +244,12 @@ public sealed partial class LlmEngine : ILlmEngine
             payload.ResponseFormat = new ChatResponseFormat { Type = "json_object" };
         }
 
-        using var response = await _httpClient.PostAsJsonAsync(new Uri(_llmUrl), payload, ct);
+        using var response = await httpClient.PostAsJsonAsync(new Uri(env.LlmUrl), payload, ct);
 
         if (!response.IsSuccessStatusCode)
         {
             var errorReason = await response.Content.ReadAsStringAsync(ct);
-            _logger.LogError("LLM Container returned a status error {Code}. Details: {Details}", response.StatusCode,
+            logger.LogError("LLM Container returned a status error {Code}. Details: {Details}", response.StatusCode,
                 errorReason);
             throw new HttpRequestException($"LLM endpoint processing failed with status code {response.StatusCode}.");
         }
@@ -340,14 +322,14 @@ public sealed partial class LlmEngine : ILlmEngine
             using var client = new HttpClient();
             var payload = new { text = text.Length > 8000 ? text[..8000] : text };
 
-            var response = await client.PostAsJsonAsync(_embeddingUrl, payload, ct);
+            var response = await client.PostAsJsonAsync(env.EmbeddingUrl, payload, ct);
             response.EnsureSuccessStatusCode();
 
             var result = await response.Content.ReadFromJsonAsync<EmbeddingResponse>(ct);
             
             if (result?.Embedding == null || result.Embedding.Count == 0)
             {
-                _logger.LogWarning("Received empty or null embedding for text");
+                logger.LogWarning("Received empty or null embedding for text");
                 return null;
             }
             
@@ -356,7 +338,7 @@ public sealed partial class LlmEngine : ILlmEngine
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to get embedding from {Url}", _embeddingUrl);
+            logger.LogError(ex, "Failed to get embedding from {Url}", env.EmbeddingUrl);
             return null;
         }
     }

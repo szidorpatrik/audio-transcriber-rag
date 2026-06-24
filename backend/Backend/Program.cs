@@ -1,3 +1,4 @@
+using Backend;
 using MudBlazor.Services;
 using Backend.Components;
 using Backend.Data;
@@ -9,20 +10,26 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi;
 
-DotNetEnv.Env.Load();
-
 var builder = WebApplication.CreateBuilder(args);
 
 // Environment Variables
-builder.Configuration.AddEnvironmentVariables();
+builder.Services.Configure<AppEnvironment>(builder.Configuration.GetSection(nameof(AppEnvironment)));
+
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AppEnvironment>>().Value);
+
+var env = new AppEnvironment();
+
+builder.Configuration
+    .GetSection(nameof(AppEnvironment))
+    .Bind(env);
 
 // Add MudBlazor services
 builder.Services.AddMudServices();
 
 // Postgres DbContext
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString, npgsqlOptions => { npgsqlOptions.UseVector(); }));
+    options.UseNpgsql(env.ConnectionString, npgsqlOptions => { npgsqlOptions.UseVector(); }));
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

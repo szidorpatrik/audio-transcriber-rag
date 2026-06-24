@@ -7,22 +7,19 @@ using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Services;
 
-public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) : ITranscriptService
+public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue, AppEnvironment env) : ITranscriptService
 {
-    private static readonly string UploadsDir = Environment.GetEnvironmentVariable("UPLOADS_DIR_NAME") ?? "UploadsDev";
-    private static string UploadsDirPath => Path.Combine(Directory.GetCurrentDirectory(), UploadsDir);
-
     public async Task<TranscriptResponse> CreateTranscriptAsync(TranscriptCreateRequest request,
         CancellationToken ct = default)
     {
         // 1. Uploads folder
-        Directory.CreateDirectory(UploadsDirPath);
+        Directory.CreateDirectory(env.UploadsDirPath);
 
         // 2. Secure filename
         var uniqueId = Guid.NewGuid().ToString();
         var extension = Path.GetExtension(request.File.FileName);
         var secureFileName = $"{uniqueId}{extension}";
-        var destinationPath = Path.Combine(UploadsDirPath, secureFileName);
+        var destinationPath = Path.Combine(env.UploadsDirPath, secureFileName);
 
         // 3. Copy file to uploads folder via stream
         await using (var stream = new FileStream(destinationPath, FileMode.Create))
@@ -203,6 +200,6 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue) :
         );
     }
 
-    private static string GetFilePath(string fileName)
-        => Path.Combine(UploadsDirPath, fileName);
+    private string GetFilePath(string fileName)
+        => Path.Combine(env.UploadsDirPath, fileName);
 }

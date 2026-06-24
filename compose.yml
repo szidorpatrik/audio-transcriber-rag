@@ -34,15 +34,16 @@ services:
       db:
         condition: service_healthy
     environment:
-      - ASPNETCORE_ENVIRONMENT=${ENVIRONMENT}
-      - WHISPER_URL=${WHISPER_URL}
-      - LLM_URL=${LLM_URL}
-      - EMBEDDING_URL=${EMBEDDING_URL}
-      - UPLOADS_DIR_NAME=${UPLOADS_DIR_NAME}
-      - ConnectionStrings__DefaultConnection=${POSTGRES_CONNECTION_STRING}
+      ASPNETCORE_ENVIRONMENT: ${ENVIRONMENT}
+      AppEnvironment__ConnectionString: ${CONNECTION_STRING}
+      AppEnvironment__ConnectionStringDev: ${CONNECTION_STRING_DEV}
+      AppEnvironment__UploadsDirName: ${UPLOADS_DIR_NAME}
+      AppEnvironment__WhisperUrl: ${WHISPER_URL}
+      AppEnvironment__LlmUrl: ${LLM_URL}
+      AppEnvironment__EmbeddingUrl: ${EMBEDDING_URL}
     volumes:
       - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
-      - ./backend/Backend/Uploads:/app/${UPLOADS_DIR_NAME}
+      - ./backend/Backend/Uploads:/app/Uploads
     ports:
       - "${BACKEND_PORT}:8080"
     networks:

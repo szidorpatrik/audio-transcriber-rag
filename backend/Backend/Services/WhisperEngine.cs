@@ -4,21 +4,9 @@ using Backend.Client.Models;
 
 namespace Backend.Services;
 
-public sealed class WhisperEngine : IWhisperEngine
+public sealed class WhisperEngine(HttpClient httpClient, AppEnvironment env, ILogger<WhisperEngine> logger) : IWhisperEngine
 {
-    private readonly HttpClient _httpClient;
-    private readonly ILogger<WhisperEngine> _logger;
-    private readonly string _whisperUrl;
     private string _previousText = string.Empty;
-
-    public WhisperEngine(HttpClient httpClient, IConfiguration configuration, ILogger<WhisperEngine> logger)
-    {
-        _httpClient = httpClient;
-        _logger = logger;
-
-        // Pull the endpoint base URL from environment variables or application configuration
-        _whisperUrl = configuration["WHISPER_URL"] ?? "http://whisper:8080/inference";
-    }
 
     public async Task<string> TranscribeChunkAsync(string chunkPath, Language language, CancellationToken ct = default)
     {
@@ -38,7 +26,7 @@ public sealed class WhisperEngine : IWhisperEngine
             _ => "auto"
         };
 
-        _logger.LogInformation("Uploading segment chunk {Chunk} to Whisper via lang mode: {Lang}",
+        logger.LogInformation("Uploading segment chunk {Chunk} to Whisper via lang mode: {Lang}",
             Path.GetFileName(chunkPath), langCode);
 
         // 2. Replicate the Python prompt logic configuration
@@ -77,12 +65,12 @@ public sealed class WhisperEngine : IWhisperEngine
 
         // 4. Send POST request to Whisper API
         // Adjust endpoint routing path if your python microservice targets an alternative subpath (e.g., /transcribe or /asr)
-        var response = await _httpClient.PostAsync(_whisperUrl, formContent, ct);
+        var response = await httpClient.PostAsync(env.WhisperUrl, formContent, ct);
 
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(ct);
-            _logger.LogError("Whisper engine container responded with error code {Code}. Details: {Details}",
+            logger.LogError("Whisper engine container responded with error code {Code}. Details: {Details}",
                 response.StatusCode, errorBody);
             throw new HttpRequestException(
                 $"Whisper container processing failed with status code {response.StatusCode}.");

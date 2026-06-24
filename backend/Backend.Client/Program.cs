@@ -1,5 +1,6 @@
 using Backend.Client.Services;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 
@@ -16,16 +17,16 @@ builder.Services.AddMudServices(x =>
         SnackbarVariant = Variant.Outlined,
         IconSize = Size.Small,
         NewestOnTop = true,
-        PreventDuplicates = false,
-        MaxDisplayedSnackbars = 4,
+        PreventDuplicates = true,
+        MaxDisplayedSnackbars = 8,
         ClearAfterNavigation = false,
-        PositionClass = Defaults.Classes.Position.BottomRight
+        PositionClass = Defaults.Classes.Position.TopRight
     };
 });
-
+builder.Services.AddTransient<HttpErrorInterceptorHandler>();
 builder.Services.AddHttpClient<IClientTranscriptService, ClientTranscriptService>(client =>
 {
     client.BaseAddress = new Uri(builder.HostEnvironment.BaseAddress);
-});
+}).AddHttpMessageHandler<HttpErrorInterceptorHandler>();
 
 await builder.Build().RunAsync();
