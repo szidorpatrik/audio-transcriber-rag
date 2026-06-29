@@ -97,6 +97,50 @@ flowchart TD
  W --> X[Transcript marked Failed]
 ```
 
+### Database Tables
+
+```mermaid
+erDiagram
+ TRANSCRIPT {
+  uuid Id PK
+  string Title
+  string FileName
+  string Language
+  string Description
+  string Content
+  string ContentRaw
+  string Summary
+  string Status
+  datetime CreatedAt
+  datetime UpdatedAt
+  datetime DeletedAt
+ }
+
+ BULLETPOINT {
+  uuid Id PK
+  string Title
+  string Content
+  int Position
+  datetime CreatedAt
+  datetime UpdatedAt
+  datetime DeletedAt
+  uuid TranscriptId FK
+ }
+
+ TRANSCRIPTCHUNK {
+  uuid Id PK
+  uuid TranscriptId FK
+  int ChunkIndex
+  string Content
+  vector Embedding
+  datetime CreatedAt
+  datetime UpdatedAt
+ }
+
+ TRANSCRIPT ||--o{ BULLETPOINT : contains
+ TRANSCRIPT ||--o{ TRANSCRIPTCHUNK : contains
+```
+
 ## Prerequisites
 
 To run the full stack locally you need:
