@@ -63,6 +63,40 @@ Bullet point operations include listing, retrieving, creating, updating, and del
 
 In development, Swagger UI is available at `/api/docs`.
 
+## How It Works
+
+### Transcription and Chat Flow
+
+```mermaid
+flowchart TD
+ A[User uploads audio/video] --> B[POST /api/v1/transcripts]
+ B --> C[Transcript row created with Pending status]
+ C --> D[Transcript id is enqueued]
+ D --> E[TranscriptProcessingWorker dequeues job]
+ E --> F[Load transcript and mark as Processing]
+ F --> G[MediaProcessor extracts audio chunks]
+ G --> H[Whisper transcribes each chunk]
+ H --> I[Raw transcript text is assembled]
+ I --> J[LLM cleans transcript text]
+ J --> K[LLM creates semantic chunks]
+ K --> L[Embeddings are generated for each chunk]
+ J --> M[LLM generates summary and description]
+ J --> N[LLM extracts bullet points]
+ L --> O[Transcript chunks saved]
+ M --> O
+ N --> O
+ O --> P[Transcript marked Completed]
+
+ Q[User asks a question] --> R["POST /api/v1/transcripts/{id}/chat"]
+ R --> S[Backend validates the question]
+ S --> T[Transcript service retrieves transcript context]
+ T --> U[LLM generates the answer]
+ U --> V[Chat response returned]
+
+ E --> W[If processing fails]
+ W --> X[Transcript marked Failed]
+```
+
 ## Prerequisites
 
 To run the full stack locally you need:
