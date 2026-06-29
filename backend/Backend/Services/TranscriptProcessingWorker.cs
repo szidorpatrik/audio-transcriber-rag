@@ -70,7 +70,7 @@ public sealed class TranscriptProcessingWorker(
                 // Stage C: Feed raw corpus metadata blocks into LLM context engines for logical refinement
                 transcript.Content = await llmEngine.CleanTranscriptAsync(contentRaw, stoppingToken);
 
-                // === NEW: Create semantic chunks for RAG ===
+                // Create semantic chunks
                 var chunks = llmEngine.CreateSemanticChunks(transcript.Id, transcript.Content);
 
                 foreach (var ch in chunks)
@@ -80,12 +80,15 @@ public sealed class TranscriptProcessingWorker(
 
                 db.TranscriptChunks.AddRange(chunks);
 
-                transcript.Summary = await llmEngine.GenerateSummaryAsync(transcript.Content, stoppingToken);
-                transcript.Description = await llmEngine.GenerateDescriptionAsync(transcript.Content, stoppingToken);
+                transcript.Summary =
+                    await llmEngine.GenerateSummaryAsync(transcript.Content, stoppingToken);
+                transcript.Description =
+                    await llmEngine.GenerateDescriptionAsync(transcript.Content, stoppingToken);
 
                 // Stage D: Extract core learning objective records
                 var bulletPoints =
-                    await llmEngine.ExtractBulletPointsAsync(transcript.Content, transcript.Id, stoppingToken);
+                    await llmEngine.ExtractBulletPointsAsync(transcript.Content, transcript.Id, 
+                        stoppingToken);
 
                 // Track children
                 foreach (var bulletPoint in bulletPoints)

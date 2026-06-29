@@ -4,13 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Backend.Client.Models;
+using Backend.Client;
 using Pgvector;
 
 namespace Backend.Services;
 
 public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env, ILogger<LlmEngine> logger) : ILlmEngine
 {
-
     public async Task<string> CleanTranscriptAsync(string rawText, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(rawText)) return string.Empty;
@@ -120,46 +120,47 @@ public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env,
     public async Task<string> GenerateSummaryAsync(string cleanText, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(cleanText)) return string.Empty;
+        var systemPrompt =
+            $"""
+             You are a structured data extraction system specialized in creating highly optimized summaries from audio transcripts. These summaries are used directly as RAG (Retrieval-Augmented Generation) metadata and displayed in a corporate learning UI.
 
-        const string systemPrompt =
-            """
-            You are a structured data extraction system specialized in creating highly optimized summaries from audio transcripts. These summaries are used directly as RAG (Retrieval-Augmented Generation) metadata and displayed in a corporate learning UI.
+             Rules:
+             - Preserve the original language.
+             - Provide a concise summary: Exactly 2-4 sentences. Use clear, neutral, professional business language. Focus only on high-level corporate facts, core decisions, risks, and outcomes.
 
-            Rules:
-            - Provide a concise summary: Exactly 2-4 sentences. Use clear, neutral, professional business language. Focus only on high-level corporate facts, core decisions, risks, and outcomes.
+             RAG & DATABASE RETRIEVAL OPTIMIZATION:
+             - NO ANAPHORA/AMBIGUOUS PRONOUNS: Avoid relying on pronouns like "they," "this company," "the platform," or "the sequel." Always explicitly use the actual proper nouns so each data chunk is independently searchable.
+             - HIGH KEYWORD DENSITY: Ensure core industry mechanisms (e.g., "self-publishing," "third-party exclusivity," "market trends," "distribution rights") are explicitly stated to maximize semantic search match rates.
 
-            RAG & DATABASE RETRIEVAL OPTIMIZATION:
-            - NO ANAPHORA/AMBIGUOUS PRONOUNS: Avoid relying on pronouns like "they," "this company," "the platform," or "the sequel." Always explicitly use the actual proper nouns so each data chunk is independently searchable.
-            - HIGH KEYWORD DENSITY: Ensure core industry mechanisms (e.g., "self-publishing," "third-party exclusivity," "market trends," "distribution rights") are explicitly stated to maximize semantic search match rates.
+             CRITICAL DATA INTEGRITY & ENTITY PROTECTION:
+             - DATA BINDING: Any percentage, financial metric, or market statistic MUST remain strictly bound to the exact entity it belongs to in the text.
+             - NO CORPORATE WARPING: Maintain an objective tone, but do not rewrite the underlying facts to force an informal transcript into a conventional corporate narrative. If a detail is missing or ambiguous, omit it entirely. Do not extrapolate.
 
-            CRITICAL DATA INTEGRITY & ENTITY PROTECTION:
-            - DATA BINDING: Any percentage, financial metric, or market statistic MUST remain strictly bound to the exact entity it belongs to in the text.
-            - NO CORPORATE WARPING: Maintain an objective tone, but do not rewrite the underlying facts to force an informal transcript into a conventional corporate narrative. If a detail is missing or ambiguous, omit it entirely. Do not extrapolate.
-
-            Output ONLY the raw unformatted summary text block. Do not include any JSON wrapper tags or markdown code fences.
-            """;
+             Output ONLY the raw unformatted summary text block. Do not include any JSON wrapper tags or markdown code fences.
+             """;
 
         var llmResult = await ExecuteChatCompletionAsync(systemPrompt, cleanText, requestJson: false, ct);
-        return llmResult;
+        return CleanLlmTranscript(llmResult);
     }
 
-    public async Task<string> GenerateDescriptionAsync(string cleanText, CancellationToken ct = default)
+    public async Task<string> GenerateDescriptionAsync(string cleanText,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(cleanText)) return string.Empty;
-
         const string systemPrompt =
-            """
-            You are a structured data extraction system specialized in creating highly optimized summary titles from audio transcripts used directly as RAG metadata.
+            $"""
+             You are a structured data extraction system specialized in creating highly optimized summary titles from audio transcripts used directly as RAG metadata.
 
-            Rules:
-            - Generate a summary title: Maximum 10 words. Clear, professional, and focused on the core strategic business topic.
-            - NO ANAPHORA/AMBIGUOUS PRONOUNS: Always explicitly use the actual proper nouns instead of pronouns.
+             Rules:
+             - Preserve the original language.
+             - Generate a summary title: Maximum 20 words. Clear, professional, and focused on the core strategic business topic.
+             - NO ANAPHORA/AMBIGUOUS PRONOUNS: Always explicitly use the actual proper nouns instead of pronouns.
 
-            Output ONLY the raw unformatted title text. Do not include markdown code fences or quotes.
-            """;
+             Output ONLY the raw unformatted title text. Do not include markdown code fences or quotes.
+             """;
 
         var llmResult = await ExecuteChatCompletionAsync(systemPrompt, cleanText, requestJson: false, ct);
-        return llmResult;
+        return CleanLlmTranscript(llmResult);
     }
 
     public async Task<List<BulletPoint>> ExtractBulletPointsAsync(string cleanText, Guid transcriptId,
@@ -184,6 +185,7 @@ public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env,
             }
 
             BULLETPOINT CONSTRAINTS & DENSITY:
+            - LANGUAGE: Preserve the original language.
             - EXHAUSTIVE DETAIL & COMPREHENSIVENESS: The "details" field for each bullet point must be thorough, long, and highly descriptive. Avoid brief or superficial summaries. Each point should read like an information-dense paragraph explaining the underlying mechanics completely.
             - MANDATORY ACRONYM & TECHNICAL EXPANSION: Whenever an acronym, abbreviations, or specialized industry term is encountered (e.g., NCB, CBTL, IECEE, CMC, TRF), you MUST explicitly spell out its full title in uppercase and provide a comprehensive explanation of its operational role, meaning, and hierarchy.
             - THEMATIC CONSOLIDATION: Each bullet point must cover a completely distinct, non-overlapping concept. If multiple events feed into the same overarching narrative or controversy, consolidate them into a single comprehensive bullet point instead of splitting them across multiple entries.
@@ -226,7 +228,8 @@ public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env,
     private async Task<string> ExecuteChatCompletionAsync(string systemPrompt, string userPrompt, bool requestJson,
         CancellationToken ct)
     {
-        logger.LogInformation("Dispatching prompt block execution context to target inference server: {Url}", env.LlmUrl);
+        logger.LogInformation("Dispatching prompt block execution context to target inference server: {Url}",
+            env.LlmUrl);
 
         var payload = new ChatCompletionRequest
         {
@@ -326,13 +329,13 @@ public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env,
             response.EnsureSuccessStatusCode();
 
             var result = await response.Content.ReadFromJsonAsync<EmbeddingResponse>(ct);
-            
+
             if (result?.Embedding == null || result.Embedding.Count == 0)
             {
                 logger.LogWarning("Received empty or null embedding for text");
                 return null;
             }
-            
+
             var embeddingArray = result.Embedding.ToArray();
             return new Vector(embeddingArray);
         }
@@ -342,11 +345,12 @@ public sealed partial class LlmEngine(HttpClient httpClient, AppEnvironment env,
             return null;
         }
     }
-    
-    public async Task<string> SendChatRequestAsync(string systemPrompt, string userPrompt, CancellationToken ct = default)
+
+    public async Task<string> SendChatRequestAsync(string systemPrompt, string userPrompt,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userPrompt)) return string.Empty;
-    
+
         return await ExecuteChatCompletionAsync(systemPrompt, userPrompt, requestJson: false, ct);
     }
 

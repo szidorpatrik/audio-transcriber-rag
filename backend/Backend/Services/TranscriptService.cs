@@ -119,7 +119,7 @@ public sealed class TranscriptService(AppDbContext db, ITranscriptQueue queue, A
 
         if (contextChunks.Count == 0)
         {
-            return new ChatResponse { Answer = "No matching transcript segments found to formulate an answer." };
+            return new ChatResponse { Answer = "No matching transcript segments found to answer the question." };
         }
 
         // 4. Construct the RAG Grounded Context Block

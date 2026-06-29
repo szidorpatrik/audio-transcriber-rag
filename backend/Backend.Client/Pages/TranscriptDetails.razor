@@ -81,7 +81,7 @@
                         </MudCard>
                     </MudTabPanel>
                     <MudTabPanel Icon="@Icons.Material.Filled.QuestionAnswer">
-                        <MudCard Elevation="0" Class="d-flex flex-column" Style="height: 75vh;">
+                        <MudCard Elevation="0" Class="d-flex flex-column" Style="min-height: 75vh;">
                             <MudCardHeader Class="border-b mud-border-lines-default">
                                 <CardHeaderContent>
                                     <MudStack Row="true" AlignItems="AlignItems.Center">
@@ -138,6 +138,13 @@
                                               Margin="Margin.Dense"/>
                             </MudCardActions>
                         </MudCard>
+                    </MudTabPanel>
+                    <MudTabPanel Icon="@Icons.Material.Filled.Notes">
+                        <MudPaper Class="pa-4 overflow-auto" Style="height:80vh;">
+                            <pre style="margin:0;white-space:pre-wrap;font-family:inherit;">
+                                @_transcript.Content
+                            </pre>
+                        </MudPaper>
                     </MudTabPanel>
                 </MudTabs>
             </MudPaper>
@@ -259,8 +266,8 @@
 
         try
         {
-            var requestPayload = new ChatRequest { Question = userQuestion };
-            var response = await TranscriptService.ChatTranscriptAsync(Id, requestPayload);
+            var request = new ChatRequest { Question = userQuestion };
+            var response = await TranscriptService.ChatTranscriptAsync(Id, request);
 
             _chatHistory.Add(new ChatMessageUi { Text = response.Answer, IsUser = false });
         }

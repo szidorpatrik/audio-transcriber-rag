@@ -43,7 +43,7 @@ services:
       AppEnvironment__EmbeddingUrl: ${EMBEDDING_URL}
     volumes:
       - dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
-      - ./backend/Backend/Uploads:/app/Uploads
+      - ./backend/Backend/Uploads:/app/${UPLOADS_DIR_NAME}
     ports:
       - "${BACKEND_PORT}:8080"
     networks:

@@ -53,6 +53,7 @@ builder.Services.AddHttpClient<ILlmEngine, LlmEngine>();
 builder.Services.AddHttpClient<IClientTranscriptService, ClientTranscriptService>(client =>
 {
     client.BaseAddress = new Uri("http://127.0.0.1:8080/");
+    client.Timeout = TimeSpan.FromMinutes(20);
 });
 
 // Background Workers
