@@ -6,9 +6,8 @@
 
 <PageTitle>Transcripts</PageTitle>
 
-<MudText Typo="Typo.h5">Transcripts</MudText>
-
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudText Typo="Typo.h4">Transcripts</MudText>
     <MudTable Items="@_transcripts"
               Loading="@_isLoading"
               LoadingContent="_loadingContent"
@@ -56,7 +55,8 @@
                 @context.Title
             </MudTd>
             <MudTd DataLabel="Status">
-                <MudChip T="string" Color="@GetStatusColor(context.Status)" Icon="@GetStatusIcon(context.Status)"
+                <MudChip T="string" Color="@Utils.GetStatusColor(context.Status)"
+                         Icon="@Utils.GetStatusIcon(context.Status)"
                          Size="Size.Small" Variant="Variant.Outlined">
                     @context.Status.ToString()
                 </MudChip>
@@ -99,6 +99,7 @@
     private CancellationTokenSource _cts = new();
 
     private readonly RenderFragment _loadingContent = @<MudSkeleton/>;
+
     private readonly RenderFragment _loadingContentBody =
         @<text>
              @for (var r = 0; r < 8; r++) // rows
@@ -154,24 +155,6 @@
             // ignored
         }
     }
-
-    private static Color GetStatusColor(TranscriptStatus status) => status switch
-    {
-        TranscriptStatus.Pending => Color.Default,
-        TranscriptStatus.Processing => Color.Warning,
-        TranscriptStatus.Completed => Color.Success,
-        TranscriptStatus.Failed => Color.Error,
-        _ => Color.Default
-    };
-
-    private string GetStatusIcon(TranscriptStatus status) => status switch
-    {
-        TranscriptStatus.Pending => Icons.Material.Filled.HourglassEmpty,
-        TranscriptStatus.Processing => Icons.Material.Filled.Autorenew,
-        TranscriptStatus.Completed => Icons.Material.Filled.CheckCircle,
-        TranscriptStatus.Failed => Icons.Material.Filled.ErrorOutline,
-        _ => string.Empty
-    };
 
     private void ViewDetails(Guid id) => NavigationManager.NavigateTo($"/transcripts/{id}");
 

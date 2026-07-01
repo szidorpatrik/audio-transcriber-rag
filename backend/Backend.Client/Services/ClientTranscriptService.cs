@@ -23,8 +23,7 @@ public interface IClientTranscriptService
 
 public sealed class ClientTranscriptService(
     HttpClient http,
-    NavigationManager nav,
-    ISnackbar snackbar) : IClientTranscriptService
+    NavigationManager nav) : IClientTranscriptService
 {
     public async Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default)
     {
