@@ -145,11 +145,28 @@ erDiagram
 
 To run the full stack locally you need:
 
+- Linux
+- 16GB VRAM GPU (e.g., Radeon RX 9070 XT GPU) for accelerated inference
 - Docker and Docker Compose.
-- A compatible GPU setup if you want the Whisper, LLM, and embedding containers to use accelerated inference.
 - Model files mounted in `models/`.
 
 The backend targets .NET 10. If you want to run it outside Docker, install the .NET 10 SDK.
+
+## Linux
+
+Both Whisper and LLM default models are downloaded from Hugging Face into `models/` directory.
+
+You can also provide your own models in the `models/` directory. In this case you must modify the [llm/Dockerfile](./llm/Dockerfile) and [whisper/Dockerfile](./whisper/Dockerfile) to point to your model files.
+
+By default the target GPU is set to `AMDGPU_TARGETS=gfx1201`, which is the Radeon RX 9070 XT. Change it to your GPU in the [llm/Dockerfile](./llm/Dockerfile) if needed.
+
+## Windows & Mac
+
+The inference services are not supported on Windows or Mac. You can run the backend and PostgreSQL on Windows or Mac, but you must provide external inference services for Whisper, LLM, and embedding.
+
+Point the backend to your inference services by setting the `WHISPER_URL`, `LLM_URL`, and `EMBEDDING_URL` environment variables in the `.env` file.
+
+Comment out or remove the `whisper`, `llm`, and `embedding` services in the [compose.yml](compose.yml) file.
 
 ## Local Development
 
