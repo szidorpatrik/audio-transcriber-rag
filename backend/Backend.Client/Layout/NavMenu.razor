@@ -2,6 +2,9 @@
     <MudNavLink OnClick="() => OnDrawerToggle.InvokeAsync()" 
                 Icon="@(DrawerOpen ? Icons.Material.Filled.Close : Icons.Material.Filled.Menu)" />
 
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">
+        Dashboard
+    </MudNavLink>
     <MudNavLink Href="transcripts" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.LibraryBooks">
         Transcripts
     </MudNavLink>
