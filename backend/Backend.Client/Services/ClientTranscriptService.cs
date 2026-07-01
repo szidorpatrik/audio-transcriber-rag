@@ -3,10 +3,23 @@ using Backend.Client.DTOs;
 using Backend.Client.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.JSInterop;
 using MudBlazor;
 
 namespace Backend.Client.Services;
+
+public interface IClientTranscriptService
+{
+    Task<IEnumerable<TranscriptItemResponse>> GetAllTranscriptsAsync(CancellationToken ct = default);
+    Task<TranscriptResponse?> GetTranscriptByIdAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> CreateTranscriptAsync(string title, Models.Language language, IBrowserFile file,
+        CancellationToken ct = default);
+
+    Task<bool> DeleteTranscriptAsync(Guid id, CancellationToken ct = default);
+
+    Task<ChatResponse> ChatTranscriptAsync(Guid id, ChatRequest request, CancellationToken ct = default);
+    Task<bool> DownloadTranscriptFileAsync(Guid id, string title, CancellationToken ct = default);
+}
 
 public sealed class ClientTranscriptService(
     HttpClient http,

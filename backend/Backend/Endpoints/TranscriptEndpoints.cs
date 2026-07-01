@@ -4,7 +4,6 @@ using Backend.Filters;
 using Backend.Helpers;
 using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
-using Pgvector.EntityFrameworkCore;
 
 namespace Backend.Endpoints;
 

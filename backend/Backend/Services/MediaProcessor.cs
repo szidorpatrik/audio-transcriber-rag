@@ -3,6 +3,15 @@ using System.Text;
 
 namespace Backend.Services;
 
+public interface IMediaProcessor
+{
+    /// <summary>
+    /// Converts input video/audio formats to an optimized format (mono 16kHz WAV for Whisper) 
+    /// and splits them into smaller chunks if necessary.
+    /// </summary>
+    Task<List<string>> PrepareAndChunkMediaAsync(string inputPath, CancellationToken ct = default);
+}
+
 public sealed class MediaProcessor : IMediaProcessor
 {
     public async Task<List<string>> PrepareAndChunkMediaAsync(string inputPath, CancellationToken ct = default)
@@ -23,7 +32,7 @@ public sealed class MediaProcessor : IMediaProcessor
             var ffmpegArgs = $"-hide_banner -loglevel error -i \"{inputPath}\" " +
                              $"-af \"highpass=f=80,loudnorm\" " +
                              $"-ac 1 -ar 16000 -f segment -segment_time 600 \"{chunkPattern}\"";
-            
+
             var result = await RunProcessAsync("ffmpeg", ffmpegArgs, ct);
             if (result.ExitCode != 0)
             {
@@ -45,6 +54,7 @@ public sealed class MediaProcessor : IMediaProcessor
             {
                 Directory.Delete(chunkDir, true);
             }
+
             throw;
         }
     }

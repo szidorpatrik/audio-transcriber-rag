@@ -2,6 +2,12 @@ using System.Threading.Channels;
 
 namespace Backend.Services;
 
+public interface ITranscriptQueue
+{
+    ValueTask EnqueueAsync(Guid transcriptId);
+    ValueTask<Guid> DequeueAsync(CancellationToken ct);
+}
+
 public sealed class TranscriptQueue : ITranscriptQueue
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions

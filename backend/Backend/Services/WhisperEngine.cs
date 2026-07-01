@@ -4,7 +4,16 @@ using Backend.Client.Models;
 
 namespace Backend.Services;
 
-public sealed class WhisperEngine(HttpClient httpClient, AppEnvironment env, ILogger<WhisperEngine> logger) : IWhisperEngine
+public interface IWhisperEngine
+{
+    /// <summary>
+    /// Sends an audio file chunk to the Whisper AI container and returns the raw text segment string.
+    /// </summary>
+    Task<string> TranscribeChunkAsync(string chunkPath, Language language, CancellationToken ct = default);
+}
+
+public sealed class WhisperEngine(HttpClient httpClient, AppEnvironment env, ILogger<WhisperEngine> logger)
+    : IWhisperEngine
 {
     private string _previousText = string.Empty;
 
